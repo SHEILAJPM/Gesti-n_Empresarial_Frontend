@@ -4,7 +4,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { forkJoin } from 'rxjs';
 import { ApiService } from '../../core/api/api.service';
 import { mensajeDeError } from '../../core/api/errores';
-import { Ausencia, EstadoAusencia, EstadoPeriodo, ResumenVacaciones, TIPOS_AUSENCIA, TipoAusencia, Trabajador } from '../../core/models';
+import { Ausencia, EstadoAusencia, EstadoPeriodo, ResumenVacaciones, TIPOS_AUSENCIA, TipoAusencia, Trabajador, documentoDe } from '../../core/models';
 import { leerArchivo } from '../../shared/rostro';
 import { ConfirmService } from '../../core/ui/confirm.service';
 import { ToastService } from '../../core/ui/toast.service';
@@ -153,7 +153,7 @@ type Pestana = 'pendientes' | 'aprobadas' | 'todas' | 'rol';
                       @if (a.subsidioEssalud) { <span class="badge badge-info" title="Pasa de 20 días en el año: desde el día 21 lo subsidia EsSalud">subsidio EsSalud</span> }
                       @if (a.documentoNombre) {
                         <button type="button" class="enlace" (click)="verDocumento(a)"><app-icon name="documento" [size]="13" /> {{ a.documentoNombre }}</button>
-                      } @else if (a.tipo === 'DESCANSO_MEDICO') { <small style="display: block; color: var(--danger)">Sin certificado adjunto</small> }
+                      } @else if (requiereDoc(a.tipo)) { <small style="display: block; color: var(--danger)">Sin sustento adjunto</small> }
                       @if (a.motivo) { <small class="muted" style="display: block">{{ a.motivo }}</small> }
                     </td>
                     <td class="nowrap">{{ a.desde | date: 'd MMM' }} – {{ a.hasta | date: 'd MMM y' }}
@@ -215,12 +215,13 @@ type Pestana = 'pendientes' | 'aprobadas' | 'todas' | 'rol';
         <div class="campo completo">
           <label for="ra-tipo">Tipo</label>
           <select id="ra-tipo" class="control" formControlName="tipo">
-            @for (t of tipos; track t.valor) { <option [value]="t.valor">{{ t.texto }} — {{ t.ayuda }}</option> }
+            @for (t of tipos; track t.valor) { <option [value]="t.valor">{{ t.texto }}</option> }
           </select>
+          <small class="muted">{{ ayudaForm() }}</small>
         </div>
-        @if (form.controls.tipo.value === 'DESCANSO_MEDICO') {
+        @if (documentoRequerido(); as doc) {
           <div class="campo completo">
-            <label for="ra-doc">Certificado médico o CITT <span style="color: var(--danger)">*</span></label>
+            <label for="ra-doc">{{ doc }} <span style="color: var(--danger)">*</span></label>
             <input id="ra-doc" type="file" class="control" accept="application/pdf,image/jpeg,image/png" (change)="elegirDocumento($event)" />
             <small class="muted">{{ documentoNombre() || 'PDF o foto, hasta 5 MB' }}</small>
           </div>
@@ -295,6 +296,7 @@ export class Ausencias {
   });
 
   constructor() {
+    this.form.controls.tipo.valueChanges.subscribe((t) => this.tipoForm.set(t));
     this.cargar();
   }
 
@@ -359,6 +361,10 @@ export class Ausencias {
   }
 
   private readonly documento = signal<string | null>(null);
+  private readonly tipoForm = signal<TipoAusencia>('DESCANSO_MEDICO');
+  protected readonly documentoRequerido = computed(() => documentoDe(this.tipoForm()));
+  protected readonly ayudaForm = computed(() => this.tipos.find((t) => t.valor === this.tipoForm())?.ayuda ?? '');
+  protected readonly requiereDoc = (t: TipoAusencia) => !!documentoDe(t);
   protected readonly documentoNombre = signal('');
 
   protected async elegirDocumento(evento: Event): Promise<void> {
@@ -402,8 +408,8 @@ export class Ausencias {
     this.guardando.set(true);
     this.api.ausencias
       .registrar({ trabajadorId: Number(v.trabajadorId), tipo: v.tipo, desde: v.desde, hasta: v.hasta, motivo: v.motivo.trim() || null,
-        documento: v.tipo === 'DESCANSO_MEDICO' ? this.documento() : null,
-        documentoNombre: v.tipo === 'DESCANSO_MEDICO' ? this.documentoNombre() : null })
+        documento: documentoDe(v.tipo) ? this.documento() : null,
+        documentoNombre: documentoDe(v.tipo) ? this.documentoNombre() : null })
       .subscribe({
         next: (a) => {
           this.ausencias.update((lista) => [a, ...lista]);

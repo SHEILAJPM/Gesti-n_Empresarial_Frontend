@@ -12,6 +12,7 @@ import { Icon } from '../../shared/icon';
 import { Panel } from '../../shared/panel';
 import { StatCard } from '../../shared/stat-card';
 import { VerificacionFacial } from './verificacion-facial';
+import { AlertaAbandonoCard } from './alerta-abandono';
 import { TablaEstado } from '../../shared/tabla';
 
 interface FilaMarcacion extends Marcacion {
@@ -36,7 +37,7 @@ type Pestana = 'marcaciones' | 'intentos' | 'resumen';
 
 @Component({
   selector: 'app-asistencia',
-  imports: [DatePipe, DecimalPipe, PageHeader, StatCard, Icon, Paginador, Vacio, Panel, FotoAsistencia, VerificacionFacial],
+  imports: [DatePipe, DecimalPipe, PageHeader, StatCard, Icon, Paginador, Vacio, Panel, FotoAsistencia, VerificacionFacial, AlertaAbandonoCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './asistencia.html',
   styleUrl: './asistencia.scss'

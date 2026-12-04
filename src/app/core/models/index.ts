@@ -724,15 +724,34 @@ export interface TrabajadorAsignable {
 
 // ---- Vacaciones y permisos ----
 
-export type TipoAusencia = 'VACACIONES' | 'DESCANSO_MEDICO' | 'PERMISO_CON_GOCE' | 'PERMISO_SIN_GOCE';
+export type TipoAusencia = 'VACACIONES' | 'DESCANSO_MEDICO' | 'PERMISO_CON_GOCE' | 'PERMISO_SIN_GOCE'
+  | 'MATERNIDAD' | 'PATERNIDAD' | 'FAMILIAR_GRAVE' | 'LACTANCIA';
 export type EstadoAusencia = 'PENDIENTE' | 'APROBADA' | 'RECHAZADA' | 'ANULADA';
 
-export const TIPOS_AUSENCIA: { valor: TipoAusencia; texto: string; ayuda: string }[] = [
-  { valor: 'VACACIONES', texto: 'Vacaciones', ayuda: 'Se pagan. 30 días por año.' },
-  { valor: 'DESCANSO_MEDICO', texto: 'Descanso médico', ayuda: 'Se paga. Adjunta el certificado a RRHH.' },
-  { valor: 'PERMISO_CON_GOCE', texto: 'Permiso con goce', ayuda: 'Se paga.' },
-  { valor: 'PERMISO_SIN_GOCE', texto: 'Permiso sin goce', ayuda: 'No es falta, pero esos días no se pagan.' }
+/* Tipos de ausencia y licencias de la ley peruana. documento = exige adjuntar el sustento */
+export const TIPOS_AUSENCIA: { valor: TipoAusencia; texto: string; ayuda: string; documento: string | null; maxDias: number }[] = [
+  { valor: 'VACACIONES', texto: 'Vacaciones', ayuda: 'Se pagan. 30 días por año de servicio (D. Leg. 713).', documento: null, maxDias: 90 },
+  { valor: 'DESCANSO_MEDICO', texto: 'Descanso médico', ayuda: 'Se paga. Desde el día 21 del año lo subsidia EsSalud.',
+    documento: 'Certificado médico o CITT de EsSalud', maxDias: 90 },
+  { valor: 'PERMISO_CON_GOCE', texto: 'Permiso con goce', ayuda: 'Se paga. Por acuerdo con la empresa.', documento: null, maxDias: 90 },
+  { valor: 'PERMISO_SIN_GOCE', texto: 'Permiso sin goce', ayuda: 'No es falta, pero esos días no se pagan.', documento: null, maxDias: 90 },
+  { valor: 'MATERNIDAD', texto: 'Licencia por maternidad',
+    ayuda: 'Ley 26644: 98 días (49 antes y 49 después del parto); 30 más por parto múltiple o hijo con discapacidad. Subsidia EsSalud.',
+    documento: 'CITT o certificado médico con la fecha probable de parto', maxDias: 128 },
+  { valor: 'PATERNIDAD', texto: 'Licencia por paternidad',
+    ayuda: 'Ley 29409: 10 días con goce; 20 por parto prematuro o múltiple; 30 por enfermedad grave o discapacidad.',
+    documento: 'Acta o partida de nacimiento', maxDias: 30 },
+  { valor: 'FAMILIAR_GRAVE', texto: 'Licencia por familiar grave',
+    ayuda: 'Ley 30012: hasta 7 días al año con goce, por hijo, padre, madre, cónyuge o conviviente con enfermedad grave o accidente.',
+    documento: 'Certificado médico del familiar y documento del parentesco', maxDias: 7 },
+  { valor: 'LACTANCIA', texto: 'Hora de lactancia',
+    ayuda: 'Ley 27240: 1 hora diaria hasta que el hijo cumpla 1 año. Entra una hora después sin que cuente como tardanza.',
+    documento: 'Acta o partida de nacimiento', maxDias: 366 }
 ];
+
+export function documentoDe(tipo: TipoAusencia): string | null {
+  return TIPOS_AUSENCIA.find((t) => t.valor === tipo)?.documento ?? null;
+}
 
 export interface Ausencia {
   id: number;
@@ -938,4 +957,16 @@ export interface Escaneo {
   alistado: number;
   cantidad: number;
   completo: boolean;
+}
+
+/* Posible abandono de trabajo (D.S. 003-97-TR, art. 25 h) */
+export interface AlertaAbandono {
+  trabajadorId: number;
+  nombres: string;
+  area: string | null;
+  causal: string;
+  faltasSeguidas: number;
+  faltasEn30Dias: number;
+  faltasEn180Dias: number;
+  ultimasFaltas: string[];
 }

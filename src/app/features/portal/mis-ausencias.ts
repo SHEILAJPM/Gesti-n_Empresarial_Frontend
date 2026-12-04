@@ -4,7 +4,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { forkJoin } from 'rxjs';
 import { ApiService } from '../../core/api/api.service';
 import { mensajeDeError } from '../../core/api/errores';
-import { Ausencia, ResumenVacaciones, TIPOS_AUSENCIA, TipoAusencia } from '../../core/models';
+import { Ausencia, ResumenVacaciones, TIPOS_AUSENCIA, TipoAusencia, documentoDe } from '../../core/models';
 import { ConfirmService } from '../../core/ui/confirm.service';
 import { ToastService } from '../../core/ui/toast.service';
 import { PageHeader, Vacio } from '../../shared/bloques';
@@ -126,9 +126,9 @@ const MAX_DOCUMENTO = 5 * 1024 * 1024;
           <label for="a-hasta">Hasta</label>
           <input id="a-hasta" type="date" class="control" formControlName="hasta" [min]="form.controls.desde.value" />
         </div>
-        @if (tipoElegido() === 'DESCANSO_MEDICO') {
+        @if (documentoRequerido(); as doc) {
           <div class="campo completo">
-            <label for="a-doc">Certificado médico o CITT de EsSalud <span style="color: var(--danger)">*</span></label>
+            <label for="a-doc">{{ doc }} <span style="color: var(--danger)">*</span></label>
             <input id="a-doc" type="file" class="control" accept="application/pdf,image/jpeg,image/png" (change)="elegirDocumento($event)" />
             <small class="muted">{{ documentoNombre() || 'PDF o foto (JPG, PNG), hasta 5 MB. RRHH lo revisa antes de aprobar.' }}</small>
           </div>
@@ -178,6 +178,7 @@ export class MisAusencias {
   });
   protected readonly tipoElegido = signal<TipoAusencia>('VACACIONES');
   protected readonly ayuda = computed(() => this.tipos.find((t) => t.valor === this.tipoElegido())?.ayuda ?? '');
+  protected readonly documentoRequerido = computed(() => documentoDe(this.tipoElegido()));
   private readonly documento = signal<string | null>(null);
   protected readonly documentoNombre = signal('');
 
@@ -225,16 +226,17 @@ export class MisAusencias {
       this.toast.error('Revisa las fechas: la final no puede ser anterior a la inicial.');
       return;
     }
-    if (v.tipo === 'DESCANSO_MEDICO' && !this.documento()) {
-      this.toast.error('Adjunta el certificado médico o el CITT de EsSalud.');
+    const doc = documentoDe(v.tipo);
+    if (doc && !this.documento()) {
+      this.toast.error('Adjunta el sustento: ' + doc.toLowerCase() + '.');
       return;
     }
     this.enviando.set(true);
     this.api.portal
       .solicitarAusencia({
         tipo: v.tipo, desde: v.desde, hasta: v.hasta, motivo: v.motivo.trim() || null,
-        documento: v.tipo === 'DESCANSO_MEDICO' ? this.documento() : null,
-        documentoNombre: v.tipo === 'DESCANSO_MEDICO' ? this.documentoNombre() : null
+        documento: doc ? this.documento() : null,
+        documentoNombre: doc ? this.documentoNombre() : null
       })
       .subscribe({
         next: () => {

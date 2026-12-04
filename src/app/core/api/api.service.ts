@@ -9,7 +9,7 @@ import {
   MotivosNota, Nota, NotaRequest, Guia, GuiaRequest, CuentaPorCobrar, EstadoDeCuenta, MedioPago, ResumenCobranza,
   CompraParaIngreso, Kardex, MotivosInventario, MovimientoRequest, MovimientoStock, ProductoStock,
   Tarea, TareaRequest, EstadoTarea, TrabajadorAsignable, Ausencia, AusenciaRequest, Notificacion,
-  RegistroBitacora, SolicitudClave, Despacho, Escaneo, ResumenVacaciones, MiRostro, RostroRegistrado, MarcacionPorVerificar, VentasPorVendedor, VentasPorProducto, VentaPorDespachar, FilaResumenAsistencia
+  RegistroBitacora, SolicitudClave, Despacho, Escaneo, ResumenVacaciones, MiRostro, RostroRegistrado, MarcacionPorVerificar, AlertaAbandono, VentasPorVendedor, VentasPorProducto, VentaPorDespachar, FilaResumenAsistencia
 } from '../models';
 import type { RespuestaLogin } from '../auth/auth.service';
 
@@ -193,6 +193,7 @@ export class ApiService {
     resolverRostro: (trabajadorId: number, aprobar: boolean, motivo: string | null) =>
       this.http.patch<void>(this.url(`/api/rostros/${trabajadorId}/resolver`), { aprobar, motivo }),
     porVerificar: () => this.get<MarcacionPorVerificar[]>('/api/asistencia/por-verificar'),
+    abandono: () => this.get<AlertaAbandono[]>('/api/asistencia/abandono'),
     resolverMarcacion: (id: number, aprobar: boolean) =>
       this.http.patch<void>(this.url(`/api/asistencia/marcaciones/${id}/verificar`), { aprobar, motivo: null })
   };
