@@ -1,3 +1,4 @@
+import { descargarCsv } from '../../shared/csv';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -221,5 +222,11 @@ export class Pagos {
       return { texto: 'Vence hoy', clase: 'badge-alerta' };
     }
     return { texto: p.dias <= 7 ? `En ${p.dias} días` : 'Programado', clase: p.dias <= 7 ? 'badge-alerta' : 'badge-info' };
+  }
+
+
+  /* Excel en español abre el CSV con columnas y tildes */
+  protected exportarExcel(): void {
+    descargarCsv('pagos.csv', [['Concepto', 'Beneficiario', 'Monto', 'Programado', 'Pagado', 'Estado'], ...this.pagos().map((p) => [p.concepto, p.tipoBeneficiario, p.monto, p.fechaProgramada, p.fechaPago, p.estado])]);
   }
 }

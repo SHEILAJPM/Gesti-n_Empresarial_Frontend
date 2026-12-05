@@ -38,12 +38,18 @@ import { soles } from './formato';
       <section class="conceptos">
         <div>
           <h3>Ingresos</h3>
-          <p><span>Remuneración básica{{ d.diasLaborados < 30 ? ' (' + d.diasLaborados + '/30 días)' : '' }}</span><span class="num">{{ soles(d.remuneracionBruta + d.descuentoInasistencias + d.descuentoTardanzas) }}</span></p>
+          <p><span>Remuneración básica{{ d.diasLaborados < 30 ? ' (' + d.diasLaborados + '/30 días)' : '' }}</span><span class="num">{{ soles(d.remuneracionBruta + d.descuentoInasistencias + d.descuentoTardanzas - d.pagoSobretiempo - d.compensacionVacacional) }}</span></p>
           @if (d.descuentoInasistencias > 0) {
             <p><span>Inasistencias ({{ d.faltas }} faltas{{ d.diasSinGoce ? ', ' + d.diasSinGoce + ' días sin goce' : '' }})</span><span class="num">−{{ soles(d.descuentoInasistencias) }}</span></p>
           }
           @if (d.descuentoTardanzas > 0) {
             <p><span>Tardanzas ({{ d.minutosTardanza }} min)</span><span class="num">−{{ soles(d.descuentoTardanzas) }}</span></p>
+          }
+          @if (d.pagoSobretiempo > 0) {
+            <p><span>Sobretiempo ({{ d.horasSobretiempo }} h, 25 % / 35 %)</span><span class="num">{{ soles(d.pagoSobretiempo) }}</span></p>
+          }
+          @if (d.compensacionVacacional > 0) {
+            <p><span>Compensación por reducción de vacaciones</span><span class="num">{{ soles(d.compensacionVacacional) }}</span></p>
           }
           <p class="total"><span>Total ingresos</span><span class="num">{{ soles(d.remuneracionBruta) }}</span></p>
         </div>
@@ -53,7 +59,13 @@ import { soles } from './formato';
           @if (d.rentaQuinta > 0) {
             <p><span>Renta de 5ta categoría</span><span class="num">{{ soles(d.rentaQuinta) }}</span></p>
           }
-          <p class="total"><span>Total descuentos</span><span class="num">{{ soles(d.descuentoPension + d.rentaQuinta) }}</span></p>
+          @if (d.retencionJudicial > 0) {
+            <p><span>Retención judicial</span><span class="num">{{ soles(d.retencionJudicial) }}</span></p>
+          }
+          @if (d.descuentoAdelantos > 0) {
+            <p><span>Adelanto de sueldo</span><span class="num">{{ soles(d.descuentoAdelantos) }}</span></p>
+          }
+          <p class="total"><span>Total descuentos</span><span class="num">{{ soles(d.descuentoPension + d.rentaQuinta + d.retencionJudicial + d.descuentoAdelantos) }}</span></p>
         </div>
         <div>
           <h3>Aportes del empleador</h3>

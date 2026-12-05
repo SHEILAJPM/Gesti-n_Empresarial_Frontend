@@ -1,3 +1,4 @@
+import { descargarCsv } from '../../shared/csv';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api/api.service';
@@ -134,5 +135,11 @@ export class Trabajadores {
 
   protected verFicha(t: Trabajador): void {
     this.router.navigate(['/personal', t.id]);
+  }
+
+
+  /* Excel en español abre el CSV con columnas y tildes */
+  protected exportarExcel(): void {
+    descargarCsv('trabajadores.csv', [['Nombres', 'DNI', 'Cargo', 'Área', 'Estado', 'Ingreso', 'Sueldo', 'Pensión', 'AFP', 'Teléfono', 'Correo'], ...this.trabajadores().map((t) => [t.nombres, t.documentoIdentidad, t.cargo, t.area, t.estado, t.fechaIngreso, t.sueldo, t.sistemaPension, t.afp, t.telefono, t.correo])]);
   }
 }

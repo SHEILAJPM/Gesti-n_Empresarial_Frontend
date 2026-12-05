@@ -47,8 +47,26 @@ export const PERMISOS = {
   'planillas.ver': ['ADMIN', 'RRHH', 'CONTABILIDAD'],
   'planillas.generar': ['ADMIN', 'RRHH'],
   'planillas.aprobar': ['ADMIN', 'CONTABILIDAD'],
+  // Sobretiempo, adelantos, retenciones judiciales y reducción de vacaciones
+  'nomina.gestionar': ['ADMIN', 'RRHH'],
+  // Gratificaciones, CTS y liquidaciones: las ven RRHH y Contabilidad; las paga Contabilidad
+  'beneficios.ver': ['ADMIN', 'RRHH', 'CONTABILIDAD'],
+  'beneficios.pagar': ['ADMIN', 'CONTABILIDAD'],
   'tributario.ver': ['ADMIN', 'CONTABILIDAD'],
   'tributario.configurar': ['ADMIN'],
+
+  // Sedes (varias) y almacenes
+  'sedes.ver': ['ADMIN', 'RRHH'],
+  'sedes.editar': ['ADMIN'],
+  'almacenes.ver': ['ADMIN', 'ADMINISTRACION', 'CONTABILIDAD', 'ALMACEN', 'VENDEDOR'],
+  'almacenes.editar': ['ADMIN', 'ADMINISTRACION'],
+  // Cotizaciones: las hacen quienes venden; Contabilidad las consulta
+  'cotizaciones.ver': ['ADMIN', 'CONTABILIDAD', 'ADMINISTRACION', 'VENDEDOR'],
+  'cotizaciones.editar': ['ADMIN', 'ADMINISTRACION', 'VENDEDOR'],
+  'ordenes.ver': ['ADMIN', 'ADMINISTRACION', 'CONTABILIDAD', 'ALMACEN'],
+  'conciliacion.ver': ['ADMIN', 'CONTABILIDAD'],
+  'metas.ver': ['ADMIN', 'ADMINISTRACION', 'CONTABILIDAD'],
+  'sunat.ple': ['ADMIN', 'CONTABILIDAD'],
 
   'usuarios.ver': ['ADMIN'],
   'bitacora.ver': ['ADMIN'],

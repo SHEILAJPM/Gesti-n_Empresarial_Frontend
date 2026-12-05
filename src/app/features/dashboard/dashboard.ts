@@ -1,3 +1,4 @@
+import type { Planilla } from '../../core/models';
 import { DatePipe, TitleCasePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -198,8 +199,23 @@ export class Dashboard {
       .slice(0, 4);
   });
 
+  /* Costo de planilla de los últimos 6 meses generados: remuneraciones + EsSalud (aporte de la empresa) */
+  private readonly planillas = signal<Planilla[]>([]);
+  protected readonly costoPlanilla = computed<PuntoBarras[]>(() =>
+    [...this.planillas()].sort((a, b) => a.anio * 12 + a.mes - (b.anio * 12 + b.mes)).slice(-6).map((p) => ({
+      etiqueta: new Date(p.anio, p.mes - 1, 1).toLocaleDateString('es-PE', { month: 'short' }),
+      valores: [p.totalBruto, p.totalEssalud]
+    })));
+  protected readonly seriesPlanilla: SerieBarras[] = [
+    { nombre: 'Remuneraciones', color: 'var(--chart-1)' },
+    { nombre: 'EsSalud', color: 'var(--chart-3)' }
+  ];
+
   constructor() {
     this.cargar();
+    if (this.auth.puede('planillas.ver')) {
+      this.api.planillas.listar().pipe(catchError(() => of([] as Planilla[]))).subscribe((l) => this.planillas.set(l));
+    }
   }
 
   protected cargar(): void {

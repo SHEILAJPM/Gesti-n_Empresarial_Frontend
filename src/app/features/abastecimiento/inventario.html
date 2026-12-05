@@ -7,6 +7,7 @@
       <button type="button" class="btn" (click)="abrirMovimiento('SALIDA')"><app-icon name="subida" [size]="16" /> Salida</button>
       <button type="button" class="btn btn-primario" (click)="abrirMovimiento('ENTRADA')"><app-icon name="bajada" [size]="16" /> Ingreso</button>
     }
+    <button type="button" class="btn" [disabled]="!productos().length" (click)="exportarExcel()" title="Descargar en Excel (CSV)"><app-icon name="bajada" [size]="16" /> Excel</button>
   </app-page-header>
 
   <section class="grid-kpi escalonado">

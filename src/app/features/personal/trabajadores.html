@@ -4,6 +4,7 @@
     @if (puedeEditar) {
       <button type="button" class="btn btn-primario" (click)="nuevo()"><app-icon name="mas" [size]="17" /> Nuevo trabajador</button>
     }
+    <button type="button" class="btn" [disabled]="!trabajadores().length" (click)="exportarExcel()" title="Descargar en Excel (CSV)"><app-icon name="bajada" [size]="16" /> Excel</button>
   </app-page-header>
 
   <section class="grid-kpi escalonado">

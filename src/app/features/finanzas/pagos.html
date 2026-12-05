@@ -1,6 +1,7 @@
 <div class="pila">
   <app-page-header seccion="Finanzas" titulo="Pagos" descripcion="Programa y registra pagos a trabajadores y proveedores.">
     <button type="button" class="btn btn-primario" (click)="abrir()"><app-icon name="mas" [size]="17" /> Programar pago</button>
+    <button type="button" class="btn" [disabled]="!pagos().length" (click)="exportarExcel()" title="Descargar en Excel (CSV)"><app-icon name="bajada" [size]="16" /> Excel</button>
   </app-page-header>
 
   <section class="grid-kpi escalonado">

@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL } from '../config/constantes';
@@ -9,7 +9,11 @@ import {
   MotivosNota, Nota, NotaRequest, Guia, GuiaRequest, CuentaPorCobrar, EstadoDeCuenta, MedioPago, ResumenCobranza,
   CompraParaIngreso, Kardex, MotivosInventario, MovimientoRequest, MovimientoStock, ProductoStock,
   Tarea, TareaRequest, EstadoTarea, TrabajadorAsignable, Ausencia, AusenciaRequest, Notificacion,
-  RegistroBitacora, SolicitudClave, Despacho, Escaneo, ResumenVacaciones, MiRostro, RostroRegistrado, MarcacionPorVerificar, AlertaAbandono, VentasPorVendedor, VentasPorProducto, VentaPorDespachar, FilaResumenAsistencia
+  RegistroBitacora, SolicitudClave, Despacho, Escaneo, ResumenVacaciones, MiRostro, RostroRegistrado, MarcacionPorVerificar, AlertaAbandono, VentasPorVendedor, VentasPorProducto, VentaPorDespachar, FilaResumenAsistencia,
+  Sobretiempo, SobretiempoRequest, DescuentoProgramado, DescuentoRequest, AcuerdoVacacional, AcuerdoRequest, ResultadoBeneficio, Liquidacion,
+  SedeDetalle, SedeRequest, Almacen, AlmacenRequest, Cotizacion, CotizacionRequest, EstadoCotizacion, OrdenCompra, OrdenCompraRequest,
+  RecibirOrdenRequest, LineaExtracto, ResultadoImportacion, CandidatoConciliacion, MovimientoBancario, ResumenConciliacion,
+  TipoConciliacion, AvanceVendedor, MetaRequest, FormaPago
 } from '../models';
 import type { RespuestaLogin } from '../auth/auth.service';
 
@@ -237,6 +241,99 @@ export class ApiService {
     eliminar: (id: number) => this.delete(`/api/planillas/${id}`)
   };
 
+  readonly sedes = {
+    listar: () => this.get<SedeDetalle[]>('/api/sedes'),
+    crear: (datos: SedeRequest) => this.post<SedeDetalle>('/api/sedes', datos),
+    actualizar: (id: number, datos: SedeRequest) => this.put<SedeDetalle>(`/api/sedes/${id}`, datos),
+    cambiarEstado: (id: number, activa: boolean) =>
+      this.http.patch<SedeDetalle>(this.url(`/api/sedes/${id}/estado`), null, { params: { activa } })
+  };
+
+  readonly almacenes = {
+    listar: () => this.get<Almacen[]>('/api/almacenes'),
+    crear: (datos: AlmacenRequest) => this.post<Almacen>('/api/almacenes', datos),
+    actualizar: (id: number, datos: AlmacenRequest) => this.put<Almacen>(`/api/almacenes/${id}`, datos),
+    cambiarEstado: (id: number, activo: boolean) =>
+      this.http.patch<Almacen>(this.url(`/api/almacenes/${id}/estado`), null, { params: { activo } })
+  };
+
+  readonly cotizaciones = {
+    listar: () => this.get<Cotizacion[]>('/api/cotizaciones'),
+    obtener: (id: number) => this.get<Cotizacion>(`/api/cotizaciones/${id}`),
+    crear: (datos: CotizacionRequest) => this.post<Cotizacion>('/api/cotizaciones', datos),
+    actualizar: (id: number, datos: CotizacionRequest) => this.put<Cotizacion>(`/api/cotizaciones/${id}`, datos),
+    cambiarEstado: (id: number, estado: EstadoCotizacion) =>
+      this.http.patch<Cotizacion>(this.url(`/api/cotizaciones/${id}/estado`), null, { params: { estado } }),
+    convertir: (id: number, formaPago: FormaPago, almacenId: number | null, cuotas: { fechaVencimiento: string; monto: number }[] | null) =>
+      this.post<Venta>(`/api/cotizaciones/${id}/convertir`, { formaPago, almacenId, cuotas })
+  };
+
+  readonly ordenesCompra = {
+    listar: () => this.get<OrdenCompra[]>('/api/ordenes-compra'),
+    obtener: (id: number) => this.get<OrdenCompra>(`/api/ordenes-compra/${id}`),
+    crear: (datos: OrdenCompraRequest) => this.post<OrdenCompra>('/api/ordenes-compra', datos),
+    actualizar: (id: number, datos: OrdenCompraRequest) => this.put<OrdenCompra>(`/api/ordenes-compra/${id}`, datos),
+    aprobar: (id: number) => this.http.patch<OrdenCompra>(this.url(`/api/ordenes-compra/${id}/aprobar`), null),
+    anular: (id: number) => this.http.patch<OrdenCompra>(this.url(`/api/ordenes-compra/${id}/anular`), null),
+    recibir: (id: number, datos: RecibirOrdenRequest) => this.post<OrdenCompra>(`/api/ordenes-compra/${id}/recibir`, datos)
+  };
+
+  readonly conciliacion = {
+    listar: (desde: string, hasta: string) => this.get<MovimientoBancario[]>('/api/conciliacion', { desde, hasta }),
+    resumen: (desde: string, hasta: string) => this.get<ResumenConciliacion>('/api/conciliacion/resumen', { desde, hasta }),
+    importar: (lineas: LineaExtracto[]) => this.post<ResultadoImportacion>('/api/conciliacion/importar', { lineas }),
+    automatico: () => this.post<number>('/api/conciliacion/automatico', null),
+    candidatos: (id: number) => this.get<CandidatoConciliacion[]>(`/api/conciliacion/${id}/candidatos`),
+    conciliar: (id: number, tipo: TipoConciliacion, objetoId: number | null, nota: string | null) =>
+      this.post<MovimientoBancario>(`/api/conciliacion/${id}/conciliar`, { tipo, objetoId, nota }),
+    deshacer: (id: number) => this.post<void>(`/api/conciliacion/${id}/deshacer`, null),
+    eliminar: (id: number) => this.delete(`/api/conciliacion/${id}`)
+  };
+
+  readonly metas = {
+    avance: (anio: number, mes: number) => this.get<AvanceVendedor[]>('/api/metas', { anio, mes }),
+    guardar: (usuario: string, anio: number, mes: number, datos: MetaRequest) =>
+      this.http.put<AvanceVendedor>(this.url(`/api/metas/${usuario}`), datos, { params: { anio, mes } }),
+    programarPago: (usuario: string, anio: number, mes: number, fechaPago: string) =>
+      this.http.post<AvanceVendedor>(this.url(`/api/metas/${usuario}/pago`), { fechaPago }, { params: { anio, mes } }),
+    mias: () => this.get<AvanceVendedor[]>('/api/mi/metas')
+  };
+
+  /* Archivos para SUNAT: PLE (TXT) y PLAME (ZIP) */
+  readonly sunat = {
+    pleVentas: (anio: number, mes: number) => this.archivo('/api/tributario/ple/ventas', { anio, mes }),
+    pleCompras: (anio: number, mes: number) => this.archivo('/api/tributario/ple/compras', { anio, mes }),
+    plame: (planillaId: number) => this.archivo(`/api/planillas/${planillaId}/plame`)
+  };
+
+  /* Gestión laboral: todo se refleja en la planilla del mes */
+  readonly nomina = {
+    sobretiempos: (anio: number, mes: number) => this.get<Sobretiempo[]>('/api/sobretiempos', { anio, mes }),
+    registrarSobretiempo: (datos: SobretiempoRequest) => this.post<Sobretiempo>('/api/sobretiempos', datos),
+    eliminarSobretiempo: (id: number) => this.delete(`/api/sobretiempos/${id}`),
+    descuentos: () => this.get<DescuentoProgramado[]>('/api/descuentos-programados'),
+    registrarDescuento: (datos: DescuentoRequest) => this.post<DescuentoProgramado>('/api/descuentos-programados', datos),
+    finalizarDescuento: (id: number) =>
+      this.http.patch<DescuentoProgramado>(this.url(`/api/descuentos-programados/${id}/finalizar`), null),
+    acuerdos: () => this.get<AcuerdoVacacional[]>('/api/acuerdos-vacacionales'),
+    registrarAcuerdo: (datos: AcuerdoRequest) => this.post<AcuerdoVacacional>('/api/acuerdos-vacacionales', datos),
+    anularAcuerdo: (id: number) => this.http.patch<AcuerdoVacacional>(this.url(`/api/acuerdos-vacacionales/${id}/anular`), null)
+  };
+
+  /* Gratificaciones, CTS y liquidación al cese */
+  readonly beneficios = {
+    gratificacion: (anio: number, mes: number) => this.get<ResultadoBeneficio>('/api/beneficios/gratificacion', { anio, mes }),
+    pagarGratificacion: (anio: number, mes: number, fechaPago: string) =>
+      this.http.post<ResultadoBeneficio>(this.url('/api/beneficios/gratificacion/pagar'), { fechaPago }, { params: { anio, mes } }),
+    cts: (anio: number, mes: number) => this.get<ResultadoBeneficio>('/api/beneficios/cts', { anio, mes }),
+    pagarCts: (anio: number, mes: number, fechaPago: string) =>
+      this.http.post<ResultadoBeneficio>(this.url('/api/beneficios/cts/pagar'), { fechaPago }, { params: { anio, mes } }),
+    liquidacion: (trabajadorId: number, fechaCese?: string) =>
+      this.get<Liquidacion>(`/api/beneficios/liquidacion/${trabajadorId}`, fechaCese ? { fechaCese } : undefined),
+    pagarLiquidacion: (trabajadorId: number, fechaPago: string) =>
+      this.post<Liquidacion>(`/api/beneficios/liquidacion/${trabajadorId}/pagar`, { fechaPago })
+  };
+
   readonly tributario = {
     resumenMensual: (anio: number, mes: number) =>
       this.get<ResumenTributario>('/api/tributario/resumen-mensual', { anio, mes }),
@@ -272,6 +369,13 @@ export class ApiService {
 
   private put<T>(ruta: string, cuerpo: unknown): Observable<T> {
     return this.http.put<T>(this.url(ruta), cuerpo);
+  }
+
+  /* Descarga con el nombre que manda el backend (Content-Disposition) */
+  private archivo(ruta: string, params?: Parametros): Observable<HttpResponse<Blob>> {
+    return this.http.get(this.url(ruta), {
+      params: params ? new HttpParams({ fromObject: params }) : undefined, responseType: 'blob', observe: 'response'
+    });
   }
 
   private imagen(ruta: string): Observable<Blob> {

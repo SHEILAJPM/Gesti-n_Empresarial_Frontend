@@ -9,6 +9,7 @@ import { ToastService } from '../../core/ui/toast.service';
 import { PageHeader } from '../../shared/bloques';
 import { Contador } from '../../shared/contador';
 import { soles } from '../../shared/formato';
+import { guardarDescarga } from '../../shared/descarga';
 import { GraficoBarras, PuntoBarras, SerieBarras } from '../../shared/grafico-barras';
 import { Icon } from '../../shared/icon';
 
@@ -152,6 +153,16 @@ export class Tributario {
         this.toast.error(mensajeDeError(e));
         this.guardandoTasa.set(false);
       }
+    });
+  }
+
+  /* Archivos TXT del Programa de Libros Electrónicos de SUNAT */
+  protected descargarPle(libro: 'ventas' | 'compras'): void {
+    const p = this.periodo();
+    const llamada = libro === 'ventas' ? this.api.sunat.pleVentas(p.getFullYear(), p.getMonth() + 1) : this.api.sunat.pleCompras(p.getFullYear(), p.getMonth() + 1);
+    llamada.subscribe({
+      next: (r) => guardarDescarga(r, `ple-${libro}.txt`),
+      error: (e) => this.toast.error(mensajeDeError(e))
     });
   }
 }

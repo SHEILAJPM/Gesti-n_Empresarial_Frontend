@@ -1,3 +1,4 @@
+import { descargarCsv } from '../../shared/csv';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -164,5 +165,11 @@ export class Clientes {
       },
       error: (e) => this.toast.error(mensajeDeError(e))
     });
+  }
+
+
+  /* Excel en español abre el CSV con columnas y tildes */
+  protected exportarExcel(): void {
+    descargarCsv('clientes.csv', [['Documento', 'Tipo', 'Nombre'], ...this.clientes().map((c) => [c.documento, c.tipoDocumento, c.nombre])]);
   }
 }

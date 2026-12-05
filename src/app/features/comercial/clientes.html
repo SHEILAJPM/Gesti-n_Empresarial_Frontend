@@ -3,6 +3,7 @@
     @if (puedeCrear) {
       <button type="button" class="btn btn-primario" (click)="abrir()"><app-icon name="mas" [size]="17" /> Nuevo cliente</button>
     }
+    <button type="button" class="btn" [disabled]="!clientes().length" (click)="exportarExcel()" title="Descargar en Excel (CSV)"><app-icon name="bajada" [size]="16" /> Excel</button>
   </app-page-header>
 
   <section class="grid-kpi escalonado">

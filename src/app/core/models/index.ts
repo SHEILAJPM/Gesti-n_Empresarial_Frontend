@@ -466,6 +466,14 @@ export interface PlanillaDetalle {
   minutosTardanza: number;
   descuentoInasistencias: number;
   descuentoTardanzas: number;
+  /* Sobretiempo (25 % / 35 %) y compensación por reducción de vacaciones: son remuneración */
+  horasSobretiempo: number;
+  pagoSobretiempo: number;
+  compensacionVacacional: number;
+  /* Se descuentan del neto legal (después de pensión y renta) */
+  retencionJudicial: number;
+  descuentoAdelantos: number;
+  netoLegal: number;
 }
 
 export interface Planilla {
@@ -810,6 +818,8 @@ export interface PeriodoVacacional {
   recordCumplido: boolean;
   estado: EstadoPeriodo;
   diasParaVencer: number;
+  /* Días vendidos por acuerdo de reducción (D. Leg. 1405) */
+  reducidos: number;
 }
 
 export interface ResumenVacaciones {
@@ -969,4 +979,350 @@ export interface AlertaAbandono {
   faltasEn30Dias: number;
   faltasEn180Dias: number;
   ultimasFaltas: string[];
+}
+
+/* ---------- Gestión laboral: sobretiempo, descuentos programados y reducción de vacaciones ---------- */
+
+export interface Sobretiempo {
+  id: number;
+  trabajadorId: number;
+  trabajador: string | null;
+  area: string | null;
+  fecha: string;
+  horas: number;
+  horas25: number;
+  horas35: number;
+  importe: number;
+  motivo: string | null;
+  registradoPor: string;
+  registradoEn: string;
+}
+
+export interface SobretiempoRequest {
+  trabajadorId: number;
+  fecha: string;
+  horas: number;
+  motivo: string | null;
+}
+
+export type TipoDescuento = 'ADELANTO' | 'RETENCION_JUDICIAL' | 'RETENCION_ALIMENTOS';
+
+export const TIPOS_DESCUENTO: { valor: TipoDescuento; texto: string; ayuda: string }[] = [
+  { valor: 'ADELANTO', texto: 'Adelanto de sueldo', ayuda: 'Se descuenta la cuota cada mes hasta cubrir el monto adelantado.' },
+  { valor: 'RETENCION_JUDICIAL', texto: 'Retención judicial fija', ayuda: 'Monto mensual ordenado por un juez (embargo).' },
+  { valor: 'RETENCION_ALIMENTOS', texto: 'Retención por alimentos', ayuda: 'Porcentaje del neto ordenado por un juez de familia: hasta 60 %.' }
+];
+
+export interface DescuentoProgramado {
+  id: number;
+  trabajadorId: number;
+  trabajador: string | null;
+  area: string | null;
+  tipo: TipoDescuento;
+  tipoTexto: string;
+  cuota: number | null;
+  porcentaje: number | null;
+  saldo: number | null;
+  desde: string;
+  hasta: string | null;
+  referencia: string;
+  activo: boolean;
+  registradoPor: string;
+  registradoEn: string;
+  finalizadoPor: string | null;
+  finalizadoEn: string | null;
+}
+
+export interface DescuentoRequest {
+  trabajadorId: number;
+  tipo: TipoDescuento;
+  cuota: number | null;
+  porcentaje: number | null;
+  saldo: number | null;
+  desde: string;
+  hasta: string | null;
+  referencia: string;
+}
+
+export interface AcuerdoVacacional {
+  id: number;
+  trabajadorId: number;
+  trabajador: string | null;
+  area: string | null;
+  periodoDesde: string;
+  periodoHasta: string;
+  dias: number;
+  referencia: string;
+  fechaPago: string;
+  sueldoBase: number;
+  compensacion: number;
+  anulado: boolean;
+  registradoPor: string;
+  registradoEn: string;
+}
+
+export interface AcuerdoRequest {
+  trabajadorId: number;
+  periodoDesde: string;
+  dias: number;
+  referencia: string;
+  fechaPago: string;
+}
+
+/* ---------- Beneficios sociales ---------- */
+
+export interface LineaBeneficio {
+  trabajadorId: number;
+  nombres: string;
+  documentoIdentidad: string;
+  area: string | null;
+  sueldo: number;
+  meses: number;
+  dias: number;
+  remuneracionComputable: number;
+  monto: number;
+  bonificacion: number;
+  total: number;
+  pagado: boolean;
+}
+
+export interface ResultadoBeneficio {
+  tipo: 'GRATIFICACION' | 'CTS';
+  anio: number;
+  mes: number;
+  desde: string;
+  hasta: string;
+  fechaLimite: string;
+  lineas: LineaBeneficio[];
+  total: number;
+  pagados: number;
+}
+
+export interface ConceptoLiquidacion {
+  concepto: string;
+  calculo: string;
+  monto: number;
+}
+
+export interface Liquidacion {
+  trabajadorId: number;
+  nombres: string;
+  documentoIdentidad: string;
+  area: string | null;
+  fechaIngreso: string;
+  fechaCese: string;
+  motivoCese: string | null;
+  sueldo: number;
+  cesado: boolean;
+  conceptos: ConceptoLiquidacion[];
+  total: number;
+  fechaLimite: string;
+  pagado: boolean;
+}
+
+/* ---------- Sedes y almacenes ---------- */
+
+export interface SedeRequest {
+  nombre: string;
+  direccion: string | null;
+  latitud: number;
+  longitud: number;
+  radioMetros: number;
+  precisionMaxima: number;
+  horaEntrada: string | null;
+  horaSalida: string | null;
+  toleranciaMinutos: number | null;
+}
+
+export interface SedeDetalle extends SedeRequest {
+  id: number;
+  activa: boolean;
+}
+
+export interface Almacen {
+  id: number;
+  codigo: string;
+  nombre: string;
+  direccion: string | null;
+  sedeId: number | null;
+  principal: boolean;
+  activo: boolean;
+  productosConStock: number;
+}
+
+export interface AlmacenRequest {
+  codigo: string;
+  nombre: string;
+  direccion: string | null;
+  sedeId: number | null;
+}
+
+/* ---------- Cotizaciones y órdenes de compra ---------- */
+
+/* precio sin IGV */
+export interface LineaDocumento {
+  productoId: number | null;
+  codigo: string | null;
+  descripcion: string;
+  unidad: string;
+  cantidad: number;
+  precio: number;
+}
+
+export interface LineaDocumentoResponse extends LineaDocumento {
+  orden: number;
+  subtotal: number;
+}
+
+export type EstadoCotizacion = 'BORRADOR' | 'ENVIADA' | 'ACEPTADA' | 'RECHAZADA' | 'CONVERTIDA';
+
+export interface Cotizacion {
+  id: number;
+  numero: string;
+  clienteId: number;
+  documentoCliente: string;
+  cliente: string;
+  fecha: string;
+  validaHasta: string;
+  estado: EstadoCotizacion;
+  vencida: boolean;
+  observaciones: string | null;
+  montoSinIgv: number;
+  igv: number;
+  montoTotal: number;
+  tasaAplicada: number;
+  creadaPor: string;
+  creadaEn: string;
+  ventaId: number | null;
+  cantidadItems: number;
+  items: LineaDocumentoResponse[];
+}
+
+export interface CotizacionRequest {
+  documentoCliente: string;
+  validaHasta: string;
+  observaciones: string | null;
+  items: LineaDocumento[];
+}
+
+export type EstadoOrdenCompra = 'PENDIENTE' | 'APROBADA' | 'RECIBIDA' | 'ANULADA';
+
+export interface OrdenCompra {
+  id: number;
+  numero: string;
+  proveedorId: number;
+  rucProveedor: string;
+  proveedor: string;
+  fecha: string;
+  fechaEntrega: string | null;
+  estado: EstadoOrdenCompra;
+  atrasada: boolean;
+  observaciones: string | null;
+  montoSinIgv: number;
+  igv: number;
+  montoTotal: number;
+  creadaPor: string;
+  creadaEn: string;
+  aprobadaPor: string | null;
+  aprobadaEn: string | null;
+  recibidaPor: string | null;
+  recibidaEn: string | null;
+  compraId: number | null;
+  almacenId: number | null;
+  cantidadItems: number;
+  items: LineaDocumentoResponse[];
+}
+
+export interface OrdenCompraRequest {
+  rucProveedor: string;
+  fechaEntrega: string | null;
+  observaciones: string | null;
+  items: LineaDocumento[];
+}
+
+export interface RecibirOrdenRequest {
+  numeroFactura: string;
+  fechaFactura: string;
+  montoSinIgv: number | null;
+  almacenId: number | null;
+}
+
+/* ---------- Conciliación bancaria ---------- */
+
+export type TipoConciliacion = 'PAGO' | 'COBRO' | 'MANUAL';
+
+export interface LineaExtracto {
+  fecha: string;
+  descripcion: string;
+  referencia: string | null;
+  monto: number;
+}
+
+export interface ResultadoImportacion {
+  importados: number;
+  duplicados: number;
+  conciliadosAutomaticamente: number;
+}
+
+export interface CandidatoConciliacion {
+  tipo: TipoConciliacion;
+  id: number;
+  fecha: string;
+  monto: number;
+  descripcion: string;
+  referencia: string | null;
+  diasDiferencia: number;
+  coincideReferencia: boolean;
+}
+
+export interface MovimientoBancario {
+  id: number;
+  fecha: string;
+  descripcion: string;
+  referencia: string | null;
+  monto: number;
+  conciliadoTipo: TipoConciliacion | null;
+  conciliadoId: number | null;
+  conciliadoCon: string | null;
+  conciliadoPor: string | null;
+  conciliadoEn: string | null;
+  nota: string | null;
+  candidatos: number;
+}
+
+export interface ResumenConciliacion {
+  abonos: number;
+  cargos: number;
+  neto: number;
+  conciliados: number;
+  pendientes: number;
+  sistemaSinBanco: CandidatoConciliacion[];
+}
+
+/* ---------- Metas y comisiones ---------- */
+
+export interface AvanceVendedor {
+  usuario: string;
+  nombre: string;
+  anio: number;
+  mes: number;
+  comprobantes: number;
+  vendido: number;
+  notasCredito: number;
+  neto: number;
+  meta: number | null;
+  porcentajeComision: number | null;
+  umbral: number | null;
+  avance: number | null;
+  alcanzaUmbral: boolean;
+  comision: number;
+  pagoId: number | null;
+  estadoPago: string | null;
+  tieneFicha: boolean;
+}
+
+export interface MetaRequest {
+  meta: number;
+  porcentajeComision: number;
+  umbral: number | null;
 }

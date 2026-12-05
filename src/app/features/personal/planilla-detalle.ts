@@ -1,3 +1,5 @@
+import { guardarDescarga } from '../../shared/descarga';
+import { descargarCsv } from '../../shared/csv';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -148,5 +150,26 @@ export class PlanillaDetalleVista {
     raiz.classList.add('imprimiendo-boleta');
     window.addEventListener('afterprint', () => raiz.classList.remove('imprimiendo-boleta'), { once: true });
     window.print();
+  }
+
+  protected descargarPlame(): void {
+    const p = this.planilla();
+    if (!p) return;
+    this.api.sunat.plame(p.id).subscribe({
+      next: (r) => guardarDescarga(r, `plame-${p.anio}-${p.mes}.zip`),
+      error: (e) => this.toast.error(mensajeDeError(e))
+    });
+  }
+
+  protected exportar(): void {
+    const p = this.planilla();
+    if (!p) return;
+    descargarCsv(`planilla-${p.anio}-${String(p.mes).padStart(2, '0')}.csv`, [
+      ['Trabajador', 'DNI', 'Cargo', 'Área', 'Sueldo', 'Días', 'Faltas', 'Desc. inasistencias', 'Min. tarde', 'Desc. tardanzas', 'Horas extra',
+        'Sobretiempo', 'Comp. vacacional', 'Remuneración', 'Sistema', 'Pensión', 'Renta 5ta', 'Ret. judicial', 'Adelantos', 'Neto', 'EsSalud'],
+      ...p.detalles.map((d) => [d.nombres, d.documentoIdentidad, d.cargo, d.area, d.sueldoBase, d.diasLaborados, d.faltas, d.descuentoInasistencias,
+        d.minutosTardanza, d.descuentoTardanzas, d.horasSobretiempo, d.pagoSobretiempo, d.compensacionVacacional, d.remuneracionBruta,
+        d.sistemaPension + (d.afp ? ' ' + d.afp : ''), d.descuentoPension, d.rentaQuinta, d.retencionJudicial, d.descuentoAdelantos, d.neto, d.essalud])
+    ]);
   }
 }

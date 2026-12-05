@@ -1,3 +1,4 @@
+import { descargarCsv } from '../../shared/csv';
 import { RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
@@ -331,5 +332,11 @@ export class Inventario {
         this.guardando.set(false);
       }
     });
+  }
+
+
+  /* Excel en español abre el CSV con columnas y tildes */
+  protected exportarExcel(): void {
+    descargarCsv('inventario.csv', [['Código', 'Producto', 'Unidad', 'Stock', 'Stock mínimo', 'Estado', 'Último movimiento'], ...this.productos().map((p) => [p.codigo, p.descripcion, p.unidad, p.stock, p.stockMinimo, p.estado, p.ultimoMovimiento])]);
   }
 }

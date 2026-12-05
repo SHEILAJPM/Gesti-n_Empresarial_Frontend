@@ -1,3 +1,4 @@
+import { descargarCsv } from '../../shared/csv';
 import { DatePipe, TitleCasePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -447,6 +448,11 @@ export class Ventas {
     this.ventas.update((lista) => lista.map((x) => (x.id === v.id ? v : x)));
     if (this.detalleSunat()?.id === v.id) this.detalleSunat.set(v);
   }
+
+  /* Excel en español abre el CSV con columnas y tildes */
+  protected exportarExcel(): void {
+    descargarCsv('ventas.csv', [['Comprobante', 'Tipo', 'Fecha', 'Cliente', 'Documento', 'Forma de pago', 'Sin IGV', 'IGV', 'Total', 'Estado', 'Emitida por'], ...this.ventas().map((v) => [v.numeroComprobante, v.tipoComprobante, v.fecha, v.nombreCliente, v.documentoCliente, v.formaPago ?? null, v.montoSinIgv, v.igv, v.montoTotal, v.estado, v.emitidaPor ?? null])]);
+  }
 }
 
 interface LineaForm {
@@ -478,4 +484,5 @@ function redondear(n: number): number {
 
 function importe(l: LineaForm): number {
   return redondear((Number(l.cantidad) || 0) * (Number(l.valorUnitario) || 0));
+
 }

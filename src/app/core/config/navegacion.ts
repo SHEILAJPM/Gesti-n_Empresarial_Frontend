@@ -40,18 +40,22 @@ export const MENU: GrupoMenu[] = [
       { ruta: '/asistencia', titulo: 'Asistencia', icono: 'reloj', permiso: 'asistencia.ver' },
       { ruta: '/documentos', titulo: 'Documentos', icono: 'documento', permiso: 'documentos.ver' },
       { ruta: '/ausencias', titulo: 'Vacaciones y permisos', icono: 'maleta', permiso: 'ausencias.ver' },
-      { ruta: '/planillas', titulo: 'Planillas', icono: 'calculadora', permiso: 'planillas.ver' }
+      { ruta: '/gestion-laboral', titulo: 'Gestión laboral', icono: 'billetera', permiso: 'nomina.gestionar' },
+      { ruta: '/planillas', titulo: 'Planillas', icono: 'calculadora', permiso: 'planillas.ver' },
+      { ruta: '/beneficios', titulo: 'Gratificación y CTS', icono: 'porcentaje', permiso: 'beneficios.ver' }
     ]
   },
   {
     titulo: 'Comercial',
     items: [
+      { ruta: '/cotizaciones', titulo: 'Cotizaciones', icono: 'documento', permiso: 'cotizaciones.ver' },
       { ruta: '/ventas', titulo: 'Ventas', icono: 'recibo', permiso: 'ventas.ver' },
       { ruta: '/clientes', titulo: 'Clientes', icono: 'cliente', permiso: 'clientes.ver' },
       { ruta: '/productos', titulo: 'Productos', icono: 'bandeja', permiso: 'productos.ver' },
       { ruta: '/notas', titulo: 'Notas de crédito/débito', icono: 'anular', permiso: 'notas.ver' },
       { ruta: '/guias', titulo: 'Guías de remisión', icono: 'camion', permiso: 'guias.ver' },
-      { ruta: '/reportes-ventas', titulo: 'Reportes de ventas', icono: 'porcentaje', permiso: 'ventas.reportes' }
+      { ruta: '/reportes-ventas', titulo: 'Reportes de ventas', icono: 'porcentaje', permiso: 'ventas.reportes' },
+      { ruta: '/metas', titulo: 'Metas y comisiones', icono: 'flechaDiagonal', permiso: 'metas.ver' }
     ]
   },
   {
@@ -59,7 +63,9 @@ export const MENU: GrupoMenu[] = [
     items: [
       { ruta: '/despachos', titulo: 'Alistar pedidos', icono: 'carrito', permiso: 'despachos.alistar' },
       { ruta: '/inventario', titulo: 'Inventario', icono: 'edificio', permiso: 'inventario.ver' },
+      { ruta: '/ordenes-compra', titulo: 'Órdenes de compra', icono: 'documento', permiso: 'ordenes.ver' },
       { ruta: '/compras', titulo: 'Compras', icono: 'carrito', permiso: 'compras.ver' },
+      { ruta: '/almacenes', titulo: 'Almacenes', icono: 'edificio', permiso: 'almacenes.ver' },
       { ruta: '/proveedores', titulo: 'Proveedores', icono: 'camion', permiso: 'proveedores.ver' }
     ]
   },
@@ -68,6 +74,7 @@ export const MENU: GrupoMenu[] = [
     items: [
       { ruta: '/cobranzas', titulo: 'Cuentas por cobrar', icono: 'bajada', permiso: 'cobranzas.ver' },
       { ruta: '/pagos', titulo: 'Pagos', icono: 'billetera', permiso: 'pagos.ver' },
+      { ruta: '/conciliacion', titulo: 'Conciliación bancaria', icono: 'banco', permiso: 'conciliacion.ver' },
       { ruta: '/tributario', titulo: 'Tributario', icono: 'banco', permiso: 'tributario.ver' }
     ]
   },
@@ -76,7 +83,8 @@ export const MENU: GrupoMenu[] = [
     items: [
       { ruta: '/usuarios', titulo: 'Usuarios', icono: 'escudo', permiso: 'usuarios.ver' },
       { ruta: '/bitacora', titulo: 'Bitácora', icono: 'historial', permiso: 'bitacora.ver' },
-      { ruta: '/sede', titulo: 'Sede y ubicación', icono: 'ubicacion', permiso: 'sede.ver' }
+      { ruta: '/sede', titulo: 'Sede y ubicación', icono: 'ubicacion', permiso: 'sede.ver' },
+      { ruta: '/sedes', titulo: 'Sedes', icono: 'edificio', permiso: 'sedes.ver' }
     ]
   }
 ];

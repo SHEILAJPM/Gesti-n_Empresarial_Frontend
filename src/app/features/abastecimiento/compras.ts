@@ -1,3 +1,4 @@
+import { descargarCsv } from '../../shared/csv';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -161,5 +162,11 @@ export class Compras {
       },
       error: (e) => this.toast.error(mensajeDeError(e))
     });
+  }
+
+
+  /* Excel en español abre el CSV con columnas y tildes */
+  protected exportarExcel(): void {
+    descargarCsv('compras.csv', [['Comprobante', 'Fecha', 'Proveedor', 'RUC', 'Sin IGV', 'IGV', 'Total'], ...this.compras().map((c) => [c.numeroComprobante, c.fecha, c.razonSocialProveedor, c.rucProveedor, c.montoSinIgv, c.igv, c.montoTotal])]);
   }
 }

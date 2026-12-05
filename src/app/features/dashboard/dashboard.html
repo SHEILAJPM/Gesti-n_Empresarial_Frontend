@@ -221,5 +221,20 @@
         </div>
       </article>
     }
+
+    @if (costoPlanilla().length) {
+      <article class="card ancho-8" style="--i: 5">
+        <header class="card-cabecera">
+          <div>
+            <h3>Costo de planilla</h3>
+            <p>Remuneraciones y EsSalud de los últimos meses generados</p>
+          </div>
+          <a class="btn btn-sm btn-fantasma" routerLink="/planillas">Ver planillas <app-icon name="flechaDiagonal" [size]="15" /></a>
+        </header>
+        <div class="card-cuerpo">
+          <app-grafico-barras [datos]="costoPlanilla()" [series]="seriesPlanilla" />
+        </div>
+      </article>
+    }
   </section>
 }

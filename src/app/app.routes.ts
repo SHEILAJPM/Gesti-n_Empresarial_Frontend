@@ -53,6 +53,54 @@ export const routes: Routes = [
         loadComponent: () => import('./features/personal/ausencias').then((m) => m.Ausencias)
       },
       {
+        path: 'sedes',
+        title: 'Sedes · Nexo',
+        data: { permiso: 'sedes.ver' },
+        loadComponent: () => import('./features/sistema/sedes').then((m) => m.Sedes)
+      },
+      {
+        path: 'almacenes',
+        title: 'Almacenes · Nexo',
+        data: { permiso: 'almacenes.ver' },
+        loadComponent: () => import('./features/abastecimiento/almacenes').then((m) => m.Almacenes)
+      },
+      {
+        path: 'cotizaciones',
+        title: 'Cotizaciones · Nexo',
+        data: { permiso: 'cotizaciones.ver' },
+        loadComponent: () => import('./features/comercial/cotizaciones').then((m) => m.Cotizaciones)
+      },
+      {
+        path: 'ordenes-compra',
+        title: 'Órdenes de compra · Nexo',
+        data: { permiso: 'ordenes.ver' },
+        loadComponent: () => import('./features/abastecimiento/ordenes-compra').then((m) => m.OrdenesCompra)
+      },
+      {
+        path: 'conciliacion',
+        title: 'Conciliación bancaria · Nexo',
+        data: { permiso: 'conciliacion.ver' },
+        loadComponent: () => import('./features/finanzas/conciliacion').then((m) => m.Conciliacion)
+      },
+      {
+        path: 'metas',
+        title: 'Metas y comisiones · Nexo',
+        data: { permiso: 'metas.ver' },
+        loadComponent: () => import('./features/comercial/metas').then((m) => m.Metas)
+      },
+      {
+        path: 'gestion-laboral',
+        title: 'Gestión laboral · Nexo',
+        data: { permiso: 'nomina.gestionar' },
+        loadComponent: () => import('./features/personal/gestion-laboral').then((m) => m.GestionLaboral)
+      },
+      {
+        path: 'beneficios',
+        title: 'Gratificación y CTS · Nexo',
+        data: { permiso: 'beneficios.ver' },
+        loadComponent: () => import('./features/personal/beneficios').then((m) => m.Beneficios)
+      },
+      {
         path: 'reportes-ventas',
         title: 'Reportes de ventas · Nexo',
         data: { permiso: 'ventas.reportes' },
