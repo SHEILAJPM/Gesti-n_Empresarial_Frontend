@@ -100,6 +100,9 @@
                   <span class="badge punto" [class.badge-exito]="v.estado === 'EMITIDA'" [class.badge-peligro]="v.estado === 'ANULADA'">
                     {{ v.estado === 'EMITIDA' ? 'Emitida' : 'Anulada' }}
                   </span>
+                  @if (v.estado === 'ANULADA' && v.baja.estado === 'ERROR') {
+                    <small class="muted" style="display: block">Baja SUNAT pendiente</small>
+                  }
                 </td>
                 <td>
                   @let s = etiquetaSunat(v.sunat.estado);
@@ -174,6 +177,20 @@
         <div><dt>Total</dt><dd class="num">{{ soles(v.montoTotal) }}</dd></div>
       </dl>
 
+      @if (v.estado === 'ANULADA') {
+        @let b = etiquetaBaja(v.baja.estado);
+        <div class="estado-sunat" [class]="b.clase">
+          <span class="estado-icono"><app-icon name="anular" [size]="22" /></span>
+          <div>
+            <strong>{{ b.texto }}</strong>
+            <p>{{ v.baja.mensaje || 'La venta se anuló; SUNAT todavía no confirma la baja.' }}</p>
+            @if (v.baja.intentos) {
+              <small class="muted">{{ v.baja.intentos }} intento(s) de baja.</small>
+            }
+          </div>
+        </div>
+      }
+
       @if (v.sunat.pdfUrl || v.sunat.xmlUrl || v.sunat.cdrUrl) {
         <div class="descargas">
           @if (v.sunat.pdfUrl) { <a class="btn btn-sm" [href]="v.sunat.pdfUrl" target="_blank" rel="noopener"><app-icon name="documento" [size]="15" /> PDF</a> }
@@ -196,6 +213,12 @@
           {{ v.sunat.estado === 'NO_ENVIADO' ? 'Enviar a SUNAT' : 'Reenviar' }}
         </button>
       }
+      @if (puedeReintentarBaja && v.estado === 'ANULADA' && (v.baja.estado === 'ERROR' || v.baja.estado === 'PENDIENTE')) {
+        <button type="button" class="btn btn-primario" [disabled]="procesandoSunat()" (click)="reintentarBaja(v)">
+          @if (procesandoSunat()) { <span class="spinner"></span> } @else { <app-icon name="recargar" [size]="16" /> }
+          Reintentar baja
+        </button>
+      }
     }
   </ng-container>
 </app-panel>
@@ -205,7 +228,7 @@
   <form id="form-venta" class="form-grid" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
     <div class="campo completo">
       <label for="v-cliente">Cliente</label>
-      <select id="v-cliente" class="control" formControlName="documentoCliente" (change)="alElegirCliente()">
+      <select id="v-cliente" class="control" formControlName="documentoCliente">
         <option value="">Selecciona un cliente…</option>
         @for (c of clientes(); track c.id) {
           <option [value]="c.documento">{{ c.nombre }} · {{ c.tipoDocumento }} {{ c.documento }}</option>
@@ -226,9 +249,11 @@
     }
 
     <div class="campo">
-      <label for="v-numero">Número</label>
-      <input id="v-numero" class="control mono" formControlName="numeroComprobante" placeholder="F001-123" />
-      <app-error-campo [control]="form.controls.numeroComprobante" [mensajes]="{ pattern: 'Formato F001-123 o B001-123.' }" />
+      <label>Número</label>
+      <span class="badge" style="height: 30px; width: fit-content">
+        <app-icon name="recibo" [size]="15" /> Asignado por el sistema
+      </span>
+      <span class="ayuda">El correlativo se reserva al guardar, sin duplicados.</span>
     </div>
     <div class="campo">
       <label for="v-fecha">Fecha</label>

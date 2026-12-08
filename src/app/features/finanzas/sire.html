@@ -1,0 +1,285 @@
+<div class="pila">
+  <app-page-header seccion="Finanzas" titulo="Registros electrónicos · SIRE y PLE"
+    descripcion="Propuesta RVIE/RCE, comparación contra ventas y compras, validaciones previas y libros PLE vigentes.">
+    <div class="selector-mes">
+      <button type="button" class="btn btn-icono" (click)="moverMes(-1)" aria-label="Mes anterior"><app-icon name="izquierda" [size]="17" /></button>
+      <span class="mes"><app-icon name="calendario" [size]="16" /> {{ periodo() | date: 'MMMM y' | titlecase }}</span>
+      <button type="button" class="btn btn-icono" (click)="moverMes(1)" aria-label="Mes siguiente"><app-icon name="derecha" [size]="17" /></button>
+    </div>
+    <button type="button" class="btn" (click)="descargarPle('kardex')" title="PLE 12.1 · Registro de Inventario Permanente en Unidades Físicas">
+      <app-icon name="bajada" [size]="16" /> PLE Kárdex 12.1
+    </button>
+    @if (estadoPeriodo()?.estado !== 'CERRADO') {
+      <button type="button" class="btn btn-primario" (click)="cerrarPeriodo()">
+        <app-icon name="candado" [size]="16" /> Cerrar periodo
+      </button>
+    } @else if (puedeReabrir) {
+      <button type="button" class="btn" (click)="reabrirPeriodo()">
+        <app-icon name="recargar" [size]="16" /> Reabrir periodo
+      </button>
+    }
+  </app-page-header>
+
+  @if (estadoPeriodo(); as ep) {
+    <section class="estado-grid">
+      <article class="card card-estado">
+        <span class="muted">Estado del periodo</span>
+        <strong>{{ ep.estado }}</strong>
+        <span class="badge" [class.badge-exito]="ep.estado === 'CONCILIADO'" [class.badge-alerta]="ep.estado === 'ABIERTO'" [class.badge-peligro]="ep.estado === 'CERRADO'">
+          {{ ep.anio }}-{{ ep.mes < 10 ? '0' + ep.mes : ep.mes }}
+        </span>
+      </article>
+      <article class="card card-estado">
+        <span class="muted">Régimen electrónico</span>
+        <strong>{{ ep.sireObligatorio ? 'SIRE Obligatorio' : 'Pre-SIRE (PLE)' }}</strong>
+        <small class="muted">{{ ep.sireObligatorio ? 'RVIE 14.4 y RCE 8.4' : 'PLE 14.1 y 8.1 vigentes' }}</small>
+      </article>
+      <article class="card card-estado">
+        <span class="muted">RVIE (Ventas 14.4)</span>
+        <strong>{{ ep.rvieConciliado ? 'Conciliado' : 'Pendiente' }}</strong>
+        <small class="muted">{{ ep.rvieConciliadoPor ? 'Por ' + ep.rvieConciliadoPor : 'Sin conciliar' }}</small>
+      </article>
+      <article class="card card-estado">
+        <span class="muted">RCE (Compras 8.4)</span>
+        <strong>{{ ep.rceConciliado ? 'Conciliado' : 'Pendiente' }}</strong>
+        <small class="muted">{{ ep.rceConciliadoPor ? 'Por ' + ep.rceConciliadoPor : 'Sin conciliar' }}</small>
+      </article>
+    </section>
+  }
+
+  @if (validacion(); as val) {
+    <article class="card">
+      <header class="card-cabecera">
+        <div>
+          <h3>Validaciones previas a exportar</h3>
+          <p>Comprobantes sin aceptar por SUNAT, duplicados, RUC de proveedores y estado del periodo</p>
+        </div>
+        <span class="badge" [class.badge-exito]="val.errores.length === 0" [class.badge-peligro]="val.errores.length > 0">
+          {{ val.errores.length === 0 ? 'Listo para exportar' : val.errores.length + ' observaciones bloqueantes' }}
+        </span>
+      </header>
+      <div class="card-cuerpo">
+        @if (val.errores.length === 0 && val.advertencias.length === 0) {
+          <p class="muted">Sin observaciones: todos los comprobantes del periodo tienen RUC/DNI válido, correlativo único y aceptación SUNAT.</p>
+        } @else {
+          <div class="lista-problemas">
+            @for (err of val.errores; track $index) {
+              <div class="problema error">
+                <span class="badge badge-peligro">{{ err.codigo }}</span>
+                <span><strong>{{ err.comprobante }}</strong> · {{ err.mensaje }}</span>
+              </div>
+            }
+            @for (adv of val.advertencias; track $index) {
+              <div class="problema alerta">
+                <span class="badge badge-alerta">{{ adv.codigo }}</span>
+                <span><strong>{{ adv.comprobante }}</strong> · {{ adv.mensaje }}</span>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </article>
+  }
+
+  <article class="card">
+    <header class="card-cabecera sire-toolbar">
+      <div class="tabs-registro">
+        <button type="button" class="btn btn-sm" [class.btn-primario]="registro() === 'RVIE'" (click)="cambiarRegistro('RVIE')">
+          RVIE · Ventas (140400)
+        </button>
+        <button type="button" class="btn btn-sm" [class.btn-primario]="registro() === 'RCE'" (click)="cambiarRegistro('RCE')">
+          RCE · Compras (080400)
+        </button>
+      </div>
+      <div class="acciones-sire">
+        <button type="button" class="btn btn-sm" [disabled]="procesando()" (click)="generarPropuesta()">
+          <app-icon name="recargar" [size]="15" /> Generar propuesta
+        </button>
+        <button type="button" class="btn btn-sm" [disabled]="procesando()" (click)="panelImportar.set(true)">
+          <app-icon name="subida" [size]="15" /> Importar propuesta SUNAT
+        </button>
+        <button type="button" class="btn btn-sm" (click)="descargarReemplazo()">
+          <app-icon name="bajada" [size]="15" /> Reemplazo ZIP (02)
+        </button>
+        @if (propuestaActual(); as prop) {
+          @if (prop.estado !== 'CONCILIADA') {
+            <button type="button" class="btn btn-sm btn-primario" [disabled]="procesando()" (click)="iniciarConciliacion()">
+              <app-icon name="check" [size]="15" /> Conciliar {{ registro() }}
+            </button>
+          }
+        }
+      </div>
+    </header>
+
+    <div class="card-cuerpo pila">
+      @if (propuestaActual(); as prop) {
+        <div class="resumen-cruce">
+          <div><small class="muted">Ticket</small><strong>{{ prop.ticket }}</strong></div>
+          <div><small class="muted">Origen</small><strong>{{ prop.origen }} · {{ prop.estado }}</strong></div>
+          <div><small class="muted">Propuesta ({{ prop.cantidadPropuesta }})</small><strong class="num">{{ soles(prop.totalPropuesta) }}</strong></div>
+          <div><small class="muted">Sistema ({{ prop.cantidadSistema }})</small><strong class="num">{{ soles(prop.totalSistema) }}</strong></div>
+          <div>
+            <small class="muted">Diferencias</small>
+            <strong [style.color]="prop.cantidadDiferencias > 0 ? 'var(--danger)' : 'var(--success)'">{{ prop.cantidadDiferencias }}</strong>
+          </div>
+          <label class="filtro-dif">
+            <input type="checkbox" [checked]="soloDiferencias()" (change)="soloDiferencias.set($any($event.target).checked)" />
+            Solo diferencias
+          </label>
+        </div>
+
+        @if (itemsVisibles().length) {
+          <div class="tabla-contenedor">
+            <table class="tabla">
+              <thead>
+                <tr>
+                  <th>Comprobante</th>
+                  <th>Fecha</th>
+                  <th>Contraparte</th>
+                  <th class="right">Propuesta</th>
+                  <th class="right">Sistema</th>
+                  <th>Cruce</th>
+                  <th>Detalle</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of itemsVisibles(); track item.id ?? $index) {
+                  <tr>
+                    <td class="nowrap"><strong>{{ item.tipoComprobante }} · {{ item.serie }}-{{ item.numero }}</strong></td>
+                    <td class="nowrap">{{ item.fechaEmision | date: 'd MMM y' }}</td>
+                    <td>{{ item.razonSocial }}<small class="muted" style="display:block">{{ item.documentoContraparte }}</small></td>
+                    <td class="right num">{{ soles(item.importeTotal) }}</td>
+                    <td class="right num">{{ item.totalSistema !== null ? soles(item.totalSistema) : '—' }}</td>
+                    <td>
+                      <span class="badge"
+                        [class.badge-exito]="item.resultadoCruce === 'COINCIDE'"
+                        [class.badge-alerta]="item.resultadoCruce === 'SOLO_PROPUESTA' || item.resultadoCruce === 'SOLO_SISTEMA'"
+                        [class.badge-peligro]="item.resultadoCruce === 'DIFERENCIA_MONTO' || item.resultadoCruce === 'DIFERENCIA_ESTADO'">
+                        {{ etiquetaResultado(item.resultadoCruce) }}
+                      </span>
+                    </td>
+                    <td><small class="muted">{{ item.detalleDiferencia || '—' }}</small></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <app-vacio icono="checkCirculo" titulo="Sin líneas para mostrar" texto="No hay diferencias en esta propuesta." />
+        }
+      } @else {
+        <app-vacio icono="documento" [titulo]="'Sin propuesta ' + registro() + ' comparada'"
+          texto="Genera la propuesta desde los CPE del periodo o importa la propuesta descargada de SUNAT para compararla." />
+      }
+
+      @if (propuestasRegistro().length > 1) {
+        <div class="historial-propuestas">
+          <span class="muted">Historial del mes:</span>
+          @for (h of propuestasRegistro(); track h.id) {
+            <button type="button" class="btn btn-sm btn-fantasma" (click)="abrirPropuesta(h.id)">
+              #{{ h.id }} · {{ h.origen }} · {{ h.cantidadDiferencias }} dif.
+            </button>
+          }
+        </div>
+      }
+    </div>
+  </article>
+
+  <div class="grid-dos">
+    <article class="card">
+      <header class="card-cabecera">
+        <div>
+          <h3>PLE (solo periodos o libros que correspondan)</h3>
+          <p>Desde 2026 RVIE y RCE operan en SIRE; Kárdex 12.1 y periodos pre-SIRE mantienen PLE</p>
+        </div>
+      </header>
+      <div class="card-cuerpo botones-ple">
+        <button type="button" class="btn btn-sm" (click)="descargarPle('kardex')"><app-icon name="bajada" [size]="15" /> PLE 12.1 Kárdex físico</button>
+        <button type="button" class="btn btn-sm" (click)="descargarPle('ventas')"><app-icon name="bajada" [size]="15" /> PLE 14.1 Ventas (pre-SIRE)</button>
+        <button type="button" class="btn btn-sm" (click)="descargarPle('compras')"><app-icon name="bajada" [size]="15" /> PLE 8.1 Compras (pre-SIRE)</button>
+      </div>
+    </article>
+
+    <article class="card">
+      <header class="card-cabecera">
+        <div>
+          <h3>Parámetros normativos vigentes</h3>
+          <p>Vigencias, obligatoriedad SIRE, régimen y conservación documental</p>
+        </div>
+      </header>
+      <div class="card-cuerpo tabla-contenedor">
+        <table class="tabla">
+          <thead><tr><th>Parámetro</th><th>Valor</th><th>Vigencia</th><th></th></tr></thead>
+          <tbody>
+            @for (par of parametros(); track par.id) {
+              <tr>
+                <td>
+                  <strong>{{ par.codigo }}</strong>
+                  <small class="muted" style="display:block">{{ par.fuenteNormativa || par.descripcion }}</small>
+                </td>
+                <td>
+                  @if (editandoParametroId() === par.id) {
+                    <input class="control" style="max-width: 140px; height: 32px" [value]="valorParametroEdit()"
+                      (input)="valorParametroEdit.set($any($event.target).value)" />
+                  } @else {
+                    <code>{{ par.valor }}</code>
+                  }
+                </td>
+                <td class="nowrap">
+                  @if (editandoParametroId() === par.id) {
+                    <input class="control" type="date" [value]="vigenciaParametroEdit()"
+                      (input)="vigenciaParametroEdit.set($any($event.target).value)" />
+                  } @else { {{ par.vigenteDesde | date: 'd MMM y' }} }
+                </td>
+                <td class="right">
+                  @if (puedeEditarParametros) {
+                    @if (editandoParametroId() === par.id) {
+                      <button type="button" class="btn btn-sm btn-primario" (click)="guardarParametro(par)">Guardar</button>
+                      <button type="button" class="btn btn-sm btn-fantasma" (click)="editandoParametroId.set(null)">Cancelar</button>
+                    } @else {
+                      <button type="button" class="btn btn-sm btn-fantasma" (click)="iniciarEdicionParametro(par)">Editar</button>
+                    }
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </article>
+  </div>
+</div>
+
+<app-panel [abierto]="panelImportar()" (cerrar)="panelImportar.set(false)" etiqueta="SIRE" [titulo]="'Importar propuesta ' + registro()"
+  descripcion="Formato: tipo|serie|numero|fecha|tipoDoc|documento|razonSocial|base|igv|total|estado">
+  <div class="pila">
+    <label class="btn btn-sm">
+      <app-icon name="subida" [size]="15" /> Cargar archivo TXT/CSV
+      <input type="file" accept=".txt,.csv" hidden (change)="importarDesdeArchivo($event)" />
+    </label>
+    <div class="campo">
+      <label for="sire-imp">Contenido de la propuesta</label>
+      <textarea id="sire-imp" rows="8" class="control" [value]="contenidoImportado()"
+        (input)="contenidoImportado.set($any($event.target).value)"
+        placeholder="01|F001|1|2026-03-15|6|20555666777|Comercial Lima S.A.C.|100.00|18.00|118.00|ACTIVO"></textarea>
+    </div>
+    <button type="button" class="btn btn-primario" [disabled]="procesando()" (click)="importarYComparar()">
+      Comparar contra sistema
+    </button>
+  </div>
+</app-panel>
+
+<app-panel [abierto]="panelConciliar()" (cerrar)="panelConciliar.set(false)" etiqueta="SIRE" titulo="Conciliar con diferencias"
+  descripcion="La propuesta presenta diferencias respecto al sistema. Registra el sustento contable para conciliarla.">
+  <div class="pila">
+    <div class="campo">
+      <label for="sire-obs">Sustento / observación</label>
+      <textarea id="sire-obs" rows="3" class="control" maxlength="300" [value]="observacionConciliacion()"
+        (input)="observacionConciliacion.set($any($event.target).value)"
+        placeholder="Ej.: Se presentó archivo de reemplazo 02 en portal SOL con ticket..."></textarea>
+    </div>
+    <button type="button" class="btn btn-primario" [disabled]="procesando()" (click)="confirmarConciliacionConDiferencias()">
+      Confirmar conciliación
+    </button>
+  </div>
+</app-panel>

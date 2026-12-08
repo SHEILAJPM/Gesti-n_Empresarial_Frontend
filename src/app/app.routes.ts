@@ -250,6 +250,24 @@ export const routes: Routes = [
         loadComponent: () => import('./features/finanzas/tributario').then((m) => m.Tributario)
       },
       {
+        path: 'sire',
+        title: 'SIRE y PLE · Nexo',
+        data: { permiso: 'sire.ver' },
+        loadComponent: () => import('./features/finanzas/sire').then((m) => m.Sire)
+      },
+      {
+        path: 'seguridad/mfa',
+        title: 'Verificación en dos pasos · Nexo',
+        data: { permiso: 'seguridad.mfa' },
+        loadComponent: () => import('./features/sistema/mfa').then((m) => m.Mfa)
+      },
+      {
+        path: 'privacidad',
+        title: 'Datos personales y derechos ARCO',
+        data: { permiso: 'privacidad.arco' },
+        loadComponent: () => import('./features/sistema/privacidad-arco').then((m) => m.PrivacidadArco)
+      },
+      {
         path: 'usuarios',
         title: 'Usuarios · Nexo',
         data: { permiso: 'usuarios.ver' },

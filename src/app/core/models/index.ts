@@ -9,7 +9,22 @@ export type TipoComprobante = 'FACTURA' | 'BOLETA';
 export type EstadoVenta = 'EMITIDA' | 'ANULADA';
 export type TipoMarcacion = 'ENTRADA' | 'SALIDA';
 export type TipoBeneficiario = 'TRABAJADOR' | 'PROVEEDOR';
-export type EstadoPago = 'PENDIENTE' | 'PAGADO';
+export type EstadoPago = 'PENDIENTE' | 'PENDIENTE_APROBACION' | 'PENDIENTE_EJECUCION' | 'PAGADO';
+
+export type TipoDerechoArco = 'ACCESO' | 'RECTIFICACION' | 'CANCELACION' | 'OPOSICION';
+export type EstadoSolicitudArco = 'RECIBIDA' | 'EN_EVALUACION' | 'ATENDIDA' | 'DENEGADA';
+export interface CrearSolicitudArco {
+  tipoDerecho: TipoDerechoArco; titularTipo: string; titularDocumento: string; titularNombre: string;
+  correoContacto: string | null; detalleSolicitud: string;
+}
+export interface SeguimientoArco {
+  codigoSeguimiento: string; tipoDerecho: TipoDerechoArco; estado: EstadoSolicitudArco;
+  fechaSolicitud: string; fechaLimiteRespuesta: string; respuesta: string | null;
+}
+export interface SolicitudArco extends SeguimientoArco {
+  id: number; titularTipo: string; titularDocumento: string; titularNombre: string;
+  correoContacto: string | null; detalleSolicitud: string; atendidaPor: string | null; atendidaEn: string | null;
+}
 
 export interface Sesion {
   usuario: string;
@@ -18,6 +33,7 @@ export interface Sesion {
   /* Fecha ISO en que vence el JWT */
   expiraEn: string;
   trabajadorId: number | null;
+  refreshToken?: string | null;
 }
 
 export type EstadoTrabajador = 'ACTIVO' | 'CESADO';
@@ -48,6 +64,19 @@ export interface Trabajador {
   sedeId: number | null;
   /* Jornada semanal (5 o 6 días): récord vacacional de 210 o 260 días */
   diasPorSemana: number;
+  tipoDocumento: 'DNI' | 'CE' | 'PASAPORTE' | null;
+  nacionalidad: string | null;
+  regimenLaboral: 'GENERAL' | 'MICROEMPRESA' | 'PEQUENA_EMPRESA' | null;
+  tipoContrato: string | null;
+  finContrato: string | null;
+  categoriaOcupacional: 'EMPLEADO' | 'OBRERO' | 'EJECUTIVO' | null;
+  cuspp: string | null;
+  tipoComisionAfp: 'FLUJO' | 'MIXTA' | 'SALDO' | null;
+  eps: boolean;
+  sctr: boolean;
+  modalidad: 'PRESENCIAL' | 'REMOTO' | 'HIBRIDO' | null;
+  discapacidad: boolean;
+  tipoCuenta: 'AHORROS' | 'CORRIENTE' | 'CCI' | 'BILLETERA' | null;
 }
 
 export interface TrabajadorRequest {
@@ -68,11 +97,48 @@ export interface TrabajadorRequest {
   horaEntrada: string | null;
   horaSalida: string | null;
   diasPorSemana: number;
+  tipoDocumento: 'DNI' | 'CE' | 'PASAPORTE';
+  nacionalidad: string;
+  regimenLaboral: 'GENERAL' | 'MICROEMPRESA' | 'PEQUENA_EMPRESA';
+  tipoContrato: string;
+  finContrato: string | null;
+  categoriaOcupacional: 'EMPLEADO' | 'OBRERO' | 'EJECUTIVO';
+  cuspp: string;
+  tipoComisionAfp: 'FLUJO' | 'MIXTA' | 'SALDO';
+  eps: boolean;
+  sctr: boolean;
+  modalidad: 'PRESENCIAL' | 'REMOTO' | 'HIBRIDO';
+  discapacidad: boolean;
+  tipoCuenta: 'AHORROS' | 'CORRIENTE' | 'CCI' | 'BILLETERA';
 }
 
 export interface CeseRequest {
   fechaCese: string;
   motivo: string;
+}
+
+export type ParentescoDerechohabiente = 'HIJO' | 'CONYUGE' | 'CONVIVIENTE' | 'OTRO';
+export interface Derechohabiente {
+  id: number;
+  trabajadorId: number;
+  nombres: string;
+  tipoDocumento: 'DNI' | 'CE' | 'PASAPORTE';
+  documento: string;
+  parentesco: ParentescoDerechohabiente;
+  fechaNacimiento: string | null;
+  estudiante: boolean;
+  generaAsignacion: boolean;
+  vigente: boolean;
+  creadoEn: string;
+}
+export interface DerechohabienteRequest {
+  nombres: string;
+  tipoDocumento: 'DNI' | 'CE' | 'PASAPORTE';
+  documento: string;
+  parentesco: ParentescoDerechohabiente;
+  fechaNacimiento: string | null;
+  estudiante: boolean;
+  generaAsignacion: boolean;
 }
 
 export interface Marcacion {
@@ -134,6 +200,8 @@ export interface MiBoleta {
   anio: number;
   mes: number;
   fechaPago: string | null;
+  recibidaEn: string | null;
+  recibidaPor: string | null;
   detalle: PlanillaDetalle;
 }
 
@@ -232,6 +300,8 @@ export interface Venta {
   montoEnLetras: string | null;
   /* Usuario que emitió el comprobante (null en ventas anteriores a este dato) */
   emitidaPor: string | null;
+  /* Baja del comprobante (solo relevante si la venta está anulada) */
+  baja: ComunicacionBaja;
 }
 
 export type FormaPago = 'CONTADO' | 'CREDITO';
@@ -308,6 +378,8 @@ export interface MovimientoStock {
   compraId: number | null;
   productoId: number;
   producto: string;
+  costoUnitario: number;
+  costoTotal: number;
 }
 
 export interface Kardex {
@@ -324,7 +396,7 @@ export interface MovimientoRequest {
   compraId?: number | null;
   referencia?: string | null;
   observacion?: string | null;
-  lineas: { productoId: number; cantidad: number }[];
+  lineas: { productoId: number; cantidad: number; costoUnitario?: number | null }[];
 }
 
 export interface CompraParaIngreso {
@@ -354,6 +426,17 @@ export interface ComprobanteSunat {
   fechaEnvio: string | null;
 }
 
+/* Comunicación de baja de un comprobante anulado: si el proveedor falla queda en ERROR para reintentar */
+export type EstadoBaja = 'NO_REQUERIDA' | 'PENDIENTE' | 'ACEPTADA' | 'ERROR';
+
+export interface ComunicacionBaja {
+  estado: EstadoBaja;
+  intentos: number;
+  fechaUltimoIntento: string | null;
+  fechaAceptacion: string | null;
+  mensaje: string | null;
+}
+
 export interface EstadoFacturacion {
   proveedor: 'SIMULADOR' | 'APISUNAT';
   ambiente: string;
@@ -363,7 +446,6 @@ export interface EstadoFacturacion {
 
 export interface VentaRequest {
   documentoCliente: string;
-  numeroComprobante: string;
   montoSinIgv?: number | null;
   fecha: string;
   items?: { productoId: number | null; codigo: string | null; descripcion: string; unidad: string; cantidad: number; valorUnitario: number }[];
@@ -391,6 +473,22 @@ export interface PagoRequest {
   concepto: string;
   monto: number;
   fechaProgramada: string;
+}
+
+export type CanalLotePago = 'BANCO' | 'BILLETERA';
+export interface LotePago {
+  id: number;
+  codigoLote: string;
+  canal: CanalLotePago;
+  bancoOrigen: string;
+  cuentaCargo: string;
+  fechaProceso: string;
+  cantidadPagos: number;
+  montoTotal: number;
+  nombreArchivo: string;
+  generadoPor: string;
+  generadoEn: string;
+  contenidoTxt: string | null;
 }
 
 export interface ResumenTributario {
@@ -448,6 +546,7 @@ export interface PlanillaDetalle {
   area: string | null;
   fechaIngreso: string;
   sueldoBase: number;
+  asignacionFamiliar: number;
   diasLaborados: number;
   remuneracionBruta: number;
   sistemaPension: SistemaPension;
@@ -1326,3 +1425,107 @@ export interface MetaRequest {
   porcentajeComision: number;
   umbral: number | null;
 }
+
+/* ---------- SIRE, PLE y parámetros normativos ---------- */
+
+export type EstadoPeriodoTributario = 'ABIERTO' | 'CONCILIADO' | 'CERRADO';
+export type TipoRegistroSire = 'RVIE' | 'RCE';
+export type OrigenPropuestaSire = 'SISTEMA' | 'IMPORTADA' | 'API_SUNAT';
+export type EstadoPropuestaSire = 'GENERADA' | 'COMPARADA' | 'CONCILIADA' | 'REEMPLAZADA';
+export type ResultadoCruceSire = 'COINCIDE' | 'DIFERENCIA_MONTO' | 'DIFERENCIA_ESTADO' | 'SOLO_PROPUESTA' | 'SOLO_SISTEMA';
+
+export interface ProblemaValidacion {
+  codigo: string;
+  severidad: 'ERROR' | 'ADVERTENCIA';
+  entidad: string;
+  entidadId: number | null;
+  comprobante: string;
+  mensaje: string;
+}
+
+export interface ValidacionPeriodo {
+  anio: number;
+  mes: number;
+  estadoPeriodo: EstadoPeriodoTributario;
+  sireObligatorio: boolean;
+  validoVentas: boolean;
+  validoCompras: boolean;
+  errores: ProblemaValidacion[];
+  advertencias: ProblemaValidacion[];
+}
+
+export interface PeriodoTributario {
+  anio: number;
+  mes: number;
+  estado: EstadoPeriodoTributario;
+  sireObligatorio: boolean;
+  rvieConciliado: boolean;
+  rceConciliado: boolean;
+  rvieConciliadoEn: string | null;
+  rvieConciliadoPor: string | null;
+  rceConciliadoEn: string | null;
+  rceConciliadoPor: string | null;
+  cerradoEn: string | null;
+  cerradoPor: string | null;
+  observacion: string | null;
+}
+
+export interface SirePropuestaItem {
+  id: number;
+  orden: number;
+  tipoComprobante: string;
+  serie: string;
+  numero: string;
+  fechaEmision: string;
+  tipoDocContraparte: string;
+  documentoContraparte: string;
+  razonSocial: string;
+  baseImponible: number;
+  igv: number;
+  importeTotal: number;
+  moneda: string;
+  estadoComprobante: 'ACTIVO' | 'ANULADO';
+  resultadoCruce: ResultadoCruceSire;
+  refSistemaTipo: string | null;
+  refSistemaId: number | null;
+  baseSistema: number | null;
+  igvSistema: number | null;
+  totalSistema: number | null;
+  detalleDiferencia: string | null;
+}
+
+export interface SirePropuesta {
+  id: number;
+  anio: number;
+  mes: number;
+  registro: TipoRegistroSire;
+  origen: OrigenPropuestaSire;
+  ticket: string | null;
+  estado: EstadoPropuestaSire;
+  totalPropuesta: number;
+  totalSistema: number;
+  cantidadPropuesta: number;
+  cantidadSistema: number;
+  cantidadDiferencias: number;
+  generadaPor: string;
+  generadaEn: string;
+  conciliadaPor: string | null;
+  conciliadaEn: string | null;
+  items: SirePropuestaItem[];
+}
+
+export interface ParametroNormativo {
+  id: number;
+  codigo: string;
+  categoria: 'TRIBUTARIO' | 'LABORAL' | 'SIRE' | 'PLE' | 'SEGURIDAD' | 'RETENCION' | 'CONTABILIDAD' | 'DEPRECIACION';
+  valor: string;
+  tipoDato: 'TEXTO' | 'NUMERO' | 'DECIMAL' | 'BOOLEANO' | 'FECHA' | 'PERIODO';
+  descripcion: string;
+  vigenteDesde: string;
+  vigenteHasta: string | null;
+  fuenteNormativa: string | null;
+  activo: boolean;
+  actualizadoPor: string | null;
+  actualizadoEn: string | null;
+}
+

@@ -5,7 +5,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { forkJoin } from 'rxjs';
 import { ApiService } from '../../core/api/api.service';
 import { mensajeDeError } from '../../core/api/errores';
-import { Pago, Proveedor, TipoBeneficiario, Trabajador } from '../../core/models';
+import { CanalLotePago, LotePago, Pago, Proveedor, TipoBeneficiario, Trabajador } from '../../core/models';
 import { ConfirmService } from '../../core/ui/confirm.service';
 import { ToastService } from '../../core/ui/toast.service';
 import { ErrorCampo, PageHeader, Paginador, Vacio } from '../../shared/bloques';
@@ -41,10 +41,21 @@ export class Pagos {
 
   protected readonly cargando = signal(true);
   protected readonly pagos = signal<Pago[]>([]);
+  protected readonly lotes = signal<LotePago[]>([]);
   protected readonly trabajadores = signal<Trabajador[]>([]);
   protected readonly proveedores = signal<Proveedor[]>([]);
   protected readonly pestana = signal<Pestana>('pendientes');
   protected readonly pagandoId = signal<number | null>(null);
+  protected readonly loteAbierto = signal(false);
+  protected readonly canalLote = signal<CanalLotePago>('BANCO');
+  protected readonly bancoOrigenLote = signal('');
+  protected readonly cuentaCargoLote = signal('');
+  protected readonly fechaLote = signal(hoyIso());
+  protected readonly seleccionLote = signal<Set<number>>(new Set());
+  protected readonly generandoLote = signal(false);
+
+  protected readonly pagosElegiblesLote = computed(() => this.filas().filter((p) =>
+    p.tipoBeneficiario === 'TRABAJADOR' && (p.estado === 'PENDIENTE' || p.estado === 'PENDIENTE_EJECUCION')));
 
   protected readonly filas = computed<FilaPago[]>(() => {
     const trabajadores = new Map(this.trabajadores().map((t) => [t.id, t]));
@@ -66,8 +77,8 @@ export class Pagos {
   protected readonly conteo = computed(() => {
     const f = this.filas();
     return {
-      pendientes: f.filter((p) => p.estado === 'PENDIENTE').length,
-      vencidos: f.filter((p) => p.estado === 'PENDIENTE' && p.dias < 0).length,
+      pendientes: f.filter((p) => p.estado !== 'PAGADO').length,
+      vencidos: f.filter((p) => p.estado !== 'PAGADO' && p.dias < 0).length,
       pagados: f.filter((p) => p.estado === 'PAGADO').length,
       todos: f.length
     };
@@ -88,13 +99,13 @@ export class Pagos {
       const pestana = this.pestana();
       return (p: FilaPago) =>
         pestana === 'todos' ||
-        (pestana === 'pendientes' && p.estado === 'PENDIENTE') ||
-        (pestana === 'vencidos' && p.estado === 'PENDIENTE' && p.dias < 0) ||
+        (pestana === 'pendientes' && p.estado !== 'PAGADO') ||
+        (pestana === 'vencidos' && p.estado !== 'PAGADO' && p.dias < 0) ||
         (pestana === 'pagados' && p.estado === 'PAGADO');
     })
   );
 
-  private readonly pendientes = computed(() => this.filas().filter((p) => p.estado === 'PENDIENTE'));
+  private readonly pendientes = computed(() => this.filas().filter((p) => p.estado !== 'PAGADO'));
   protected readonly porPagar = computed(() => this.pendientes().reduce((s, p) => s + p.monto, 0));
   protected readonly vencido = computed(() => this.pendientes().filter((p) => p.dias < 0).reduce((s, p) => s + p.monto, 0));
   protected readonly proximaSemana = computed(() =>
@@ -126,11 +137,13 @@ export class Pagos {
     this.cargando.set(true);
     forkJoin({
       pagos: this.api.pagos.listar(),
+      lotes: this.api.pagos.lotes(),
       trabajadores: this.api.personal.listar(),
       proveedores: this.api.proveedores.listar()
     }).subscribe({
-      next: ({ pagos, trabajadores, proveedores }) => {
+      next: ({ pagos, lotes, trabajadores, proveedores }) => {
         this.pagos.set(pagos);
+        this.lotes.set(lotes);
         this.trabajadores.set(trabajadores.sort((a, b) => a.nombres.localeCompare(b.nombres, 'es')));
         this.proveedores.set(proveedores.sort((a, b) => a.razonSocial.localeCompare(b.razonSocial, 'es')));
         this.cargando.set(false);
@@ -145,6 +158,51 @@ export class Pagos {
   protected cambiarPestana(p: Pestana): void {
     this.pestana.set(p);
     this.tabla.pagina.set(1);
+  }
+
+  protected alternarPagoLote(id: number): void {
+    this.seleccionLote.update((seleccion) => {
+      const nueva = new Set(seleccion);
+      if (nueva.has(id)) nueva.delete(id); else nueva.add(id);
+      return nueva;
+    });
+  }
+
+  protected generarLote(): void {
+    const pagoIds = [...this.seleccionLote()];
+    if (!pagoIds.length || !this.bancoOrigenLote().trim() || !this.cuentaCargoLote().trim() || !this.fechaLote()) {
+      this.toast.error('Indica el banco de origen, cuenta de cargo, fecha y al menos un pago.');
+      return;
+    }
+    this.generandoLote.set(true);
+    this.api.pagos.generarLote({ canal: this.canalLote(), bancoOrigen: this.bancoOrigenLote().trim(),
+      cuentaCargo: this.cuentaCargoLote().trim(), fechaProceso: this.fechaLote(), pagoIds }).subscribe({
+      next: (lote) => {
+        this.lotes.update((lista) => [lote, ...lista]);
+        this.descargarTexto(lote.nombreArchivo, lote.contenidoTxt ?? '');
+        this.seleccionLote.set(new Set());
+        this.loteAbierto.set(false);
+        this.toast.exito(`Archivo ${lote.nombreArchivo} generado · ${lote.cantidadPagos} pagos · ${soles(lote.montoTotal)}.`);
+        this.generandoLote.set(false);
+      },
+      error: (e) => { this.toast.error(mensajeDeError(e)); this.generandoLote.set(false); }
+    });
+  }
+
+  protected descargarLote(lote: LotePago): void {
+    this.api.pagos.obtenerLote(lote.id).subscribe({
+      next: (completo) => this.descargarTexto(completo.nombreArchivo, completo.contenidoTxt ?? ''),
+      error: (e) => this.toast.error(mensajeDeError(e))
+    });
+  }
+
+  private descargarTexto(nombre: string, contenido: string): void {
+    const url = URL.createObjectURL(new Blob([contenido], { type: 'text/csv;charset=utf-8' }));
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = nombre;
+    enlace.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   protected abrir(): void {
@@ -188,6 +246,23 @@ export class Pagos {
     });
   }
 
+  protected async aprobar(p: FilaPago): Promise<void> {
+    const ok = await this.confirm.preguntar({
+      titulo: 'Aprobar pago',
+      mensaje: `Aprobar ${soles(p.monto)} a ${p.beneficiario} por «${p.concepto}». Otra persona deberá ejecutarlo.`,
+      accion: 'Aprobar pago'
+    });
+    if (!ok) return;
+    this.pagandoId.set(p.id);
+    this.api.pagos.aprobar(p.id).subscribe({
+      next: (aprobado) => {
+        this.pagos.update((lista) => lista.map((x) => (x.id === aprobado.id ? aprobado : x)));
+        this.toast.exito('Pago aprobado. Una persona distinta debe ejecutarlo.');
+        this.pagandoId.set(null);
+      },
+      error: (e) => { this.toast.error(mensajeDeError(e)); this.pagandoId.set(null); }
+    });
+  }
   protected async pagar(p: FilaPago): Promise<void> {
     const ok = await this.confirm.preguntar({
       titulo: 'Confirmar pago',
@@ -215,6 +290,8 @@ export class Pagos {
     if (p.estado === 'PAGADO') {
       return { texto: 'Pagado', clase: 'badge-exito' };
     }
+    if (p.estado === 'PENDIENTE_APROBACION') return { texto: 'Pendiente de aprobación', clase: 'badge-alerta' };
+    if (p.estado === 'PENDIENTE_EJECUCION') return { texto: 'Aprobado · por ejecutar', clase: 'badge-info' };
     if (p.dias < 0) {
       return { texto: `Vencido hace ${Math.abs(p.dias)} d`, clase: 'badge-peligro' };
     }

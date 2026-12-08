@@ -20,6 +20,8 @@ export const PERMISOS = {
   // Emitir boletas y facturas: Administración y los vendedores
   'ventas.editar': ['ADMIN', 'ADMINISTRACION', 'VENDEDOR'],
   'ventas.anular': ['ADMIN', 'CONTABILIDAD'],
+  // Reintentar la comunicación de baja de un comprobante anulado
+  'ventas.reintentar-baja': ['ADMIN', 'CONTABILIDAD'],
   'clientes.ver': ['ADMIN', 'CONTABILIDAD', 'ADMINISTRACION', 'VENDEDOR'],
   'clientes.crear': ['ADMIN', 'ADMINISTRACION', 'VENDEDOR'],
   'clientes.editar': ['ADMIN', 'ADMINISTRACION'],
@@ -54,6 +56,10 @@ export const PERMISOS = {
   'beneficios.pagar': ['ADMIN', 'CONTABILIDAD'],
   'tributario.ver': ['ADMIN', 'CONTABILIDAD'],
   'tributario.configurar': ['ADMIN'],
+  'sire.ver': ['ADMIN', 'CONTABILIDAD'],
+  'sire.reabrir': ['ADMIN'],
+  'parametros.ver': ['ADMIN', 'CONTABILIDAD'],
+  'parametros.editar': ['ADMIN'],
 
   // Sedes (varias) y almacenes
   'sedes.ver': ['ADMIN', 'RRHH'],
@@ -69,6 +75,8 @@ export const PERMISOS = {
   'sunat.ple': ['ADMIN', 'CONTABILIDAD'],
 
   'usuarios.ver': ['ADMIN'],
+  'seguridad.mfa': ['ADMIN', 'CONTABILIDAD'],
+  'privacidad.arco': ['ADMIN', 'RRHH', 'CONTABILIDAD', 'ADMINISTRACION', 'TRABAJADOR', 'VENDEDOR', 'ALMACEN'],
   'bitacora.ver': ['ADMIN'],
   'sede.ver': ['ADMIN', 'RRHH'],
   'sede.configurar': ['ADMIN'],

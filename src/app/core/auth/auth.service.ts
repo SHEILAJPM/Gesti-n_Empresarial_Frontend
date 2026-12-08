@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { Observable, finalize, firstValueFrom, map, shareReplay, tap } from 'rxjs';
 import { API_URL } from '../config/constantes';
 import { Rol, Sesion } from '../models';
 import { Permiso, rolPuede } from './permisos';
@@ -14,6 +14,7 @@ export interface RespuestaLogin {
   trabajadorId: number | null;
   token: string;
   expiraEn: string;
+  refreshToken?: string;
 }
 
 /* La sesión es un JWT que entrega POST /api/auth/login. La contraseña solo viaja al iniciar sesión:
@@ -24,6 +25,7 @@ export class AuthService {
   private readonly router = inject(Router);
 
   private readonly sesionActual = signal<Sesion | null>(leerSesion());
+  private refreshEnCurso: Observable<string> | null = null;
 
   readonly sesion = this.sesionActual.asReadonly();
   readonly autenticado = computed(() => this.sesionActual() !== null);
@@ -31,9 +33,9 @@ export class AuthService {
   /* La cuenta pertenece a un trabajador: tiene "Mi espacio" (marcar asistencia, boletas) */
   readonly tieneFicha = computed(() => !!this.sesionActual()?.trabajadorId);
 
-  async iniciarSesion(usuario: string, clave: string): Promise<void> {
+  async iniciarSesion(usuario: string, clave: string, codigoMfa = ''): Promise<void> {
     const datos = await firstValueFrom(
-      this.http.post<RespuestaLogin>(`${API_URL}/api/auth/login`, { usuario, clave })
+      this.http.post<RespuestaLogin>(`${API_URL}/api/auth/login`, { usuario, clave, codigoMfa })
     );
     this.guardar(datos);
   }
@@ -43,13 +45,27 @@ export class AuthService {
     this.guardar(datos);
   }
 
+  renovarSesion(): Observable<string> {
+    if (this.refreshEnCurso) return this.refreshEnCurso;
+    const refreshToken = this.sesionActual()?.refreshToken;
+    if (!refreshToken) throw new Error('La sesión no tiene token de renovación');
+    this.refreshEnCurso = this.http.post<RespuestaLogin>(`${API_URL}/api/auth/refresh`, { refreshToken }).pipe(
+      tap((datos) => this.guardar(datos)),
+      map((datos) => datos.token),
+      finalize(() => { this.refreshEnCurso = null; }),
+      shareReplay({ bufferSize: 1, refCount: false })
+    );
+    return this.refreshEnCurso;
+  }
+
   private guardar(datos: RespuestaLogin): void {
     const sesion: Sesion = {
       usuario: datos.usuario,
       rol: datos.rol,
       token: datos.token,
       expiraEn: datos.expiraEn,
-      trabajadorId: datos.trabajadorId ?? null
+      trabajadorId: datos.trabajadorId ?? null,
+      refreshToken: datos.refreshToken ?? this.sesionActual()?.refreshToken ?? null
     };
     try {
       sessionStorage.setItem(CLAVE_SESION, JSON.stringify(sesion));
@@ -64,13 +80,19 @@ export class AuthService {
     const sesion = this.sesionActual();
     if (!sesion) return null;
     if (vencida(sesion)) {
-      this.cerrarSesion('expirada');
-      return null;
+      if (!sesion.refreshToken) {
+        this.cerrarSesion('expirada');
+        return null;
+      }
     }
     return sesion.token;
   }
 
   cerrarSesion(motivo?: 'expirada'): void {
+    const actual = this.sesionActual();
+    if (actual?.refreshToken) {
+      this.http.post(`${API_URL}/api/auth/logout`, { refreshToken: actual.refreshToken }).subscribe({ error: () => undefined });
+    }
     try {
       sessionStorage.removeItem(CLAVE_SESION);
     } catch {
@@ -94,7 +116,7 @@ function leerSesion(): Sesion | null {
   try {
     const guardada = sessionStorage.getItem(CLAVE_SESION);
     const sesion = guardada ? (JSON.parse(guardada) as Sesion) : null;
-    if (sesion && vencida(sesion)) {
+    if (sesion && vencida(sesion) && !sesion.refreshToken) {
       sessionStorage.removeItem(CLAVE_SESION);
       return null;
     }

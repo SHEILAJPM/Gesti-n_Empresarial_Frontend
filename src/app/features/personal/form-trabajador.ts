@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService } from '../../core/api/api.service';
 import { mensajeDeError } from '../../core/api/errores';
-import { Trabajador } from '../../core/models';
+import { Trabajador, TrabajadorRequest } from '../../core/models';
 import { ToastService } from '../../core/ui/toast.service';
 import { ErrorCampo } from '../../shared/bloques';
 import { ConsultaDocumento, EstadoConsulta } from '../../shared/consulta-documento';
@@ -80,7 +80,8 @@ const BANCOS = ['BCP', 'BBVA', 'Interbank', 'Scotiabank', 'Banco de la Nación',
         <div class="campo">
           <label for="t-sueldo">Sueldo mensual (S/)</label>
           <input id="t-sueldo" type="number" min="0" step="0.01" class="control num" formControlName="sueldo" />
-          <app-error-campo [control]="form.controls.sueldo" [mensajes]="{ min: 'El sueldo no puede ser negativo.' }" />
+          @if (rmv() !== null) { <small class="muted">RMV vigente: S/ {{ rmv()!.toFixed(2) }} al mes.</small> }
+          <app-error-campo [control]="form.controls.sueldo" [mensajes]="{ min: 'El sueldo debe alcanzar la RMV vigente.' }" />
         </div>
 
         <h4 class="form-seccion completo"><app-icon name="reloj" [size]="15" /> Turno <span class="muted" style="font-weight: 400">(opcional: si lo dejas vacío usa el horario de la sede)</span></h4>
@@ -99,6 +100,21 @@ const BANCOS = ['BCP', 'BBVA', 'Interbank', 'Scotiabank', 'Banco de la Nación',
             <option [ngValue]="6">6 días (lunes a sábado) · récord vacacional de 260 días</option>
           </select>
         </div>
+
+        <h4 class="form-seccion completo">Ficha legal y contractual</h4>
+        <div class="campo"><label for="t-tipo-doc">Tipo de documento</label><select id="t-tipo-doc" class="control" formControlName="tipoDocumento"><option value="DNI">DNI</option><option value="CE">Carné de extranjería</option><option value="PASAPORTE">Pasaporte</option></select></div>
+        <div class="campo"><label for="t-nacionalidad">Nacionalidad</label><input id="t-nacionalidad" class="control" formControlName="nacionalidad" maxlength="60" /></div>
+        <div class="campo"><label for="t-regimen">Régimen laboral</label><select id="t-regimen" class="control" formControlName="regimenLaboral"><option value="GENERAL">General</option><option value="MICROEMPRESA">Microempresa</option><option value="PEQUENA_EMPRESA">Pequeña empresa</option></select></div>
+        <div class="campo"><label for="t-contrato">Tipo de contrato</label><input id="t-contrato" class="control" formControlName="tipoContrato" maxlength="30" placeholder="INDETERMINADO, PLAZO_FIJO…" /></div>
+        <div class="campo"><label for="t-fin-contrato">Fin del contrato</label><input id="t-fin-contrato" type="date" class="control" formControlName="finContrato" /></div>
+        <div class="campo"><label for="t-categoria">Categoría ocupacional</label><select id="t-categoria" class="control" formControlName="categoriaOcupacional"><option value="EMPLEADO">Empleado</option><option value="OBRERO">Obrero</option><option value="EJECUTIVO">Ejecutivo</option></select></div>
+        <div class="campo"><label for="t-cuspp">CUSPP</label><input id="t-cuspp" class="control mono" formControlName="cuspp" maxlength="12" /></div>
+        <div class="campo"><label for="t-modalidad">Modalidad</label><select id="t-modalidad" class="control" formControlName="modalidad"><option value="PRESENCIAL">Presencial</option><option value="REMOTO">Remoto</option><option value="HIBRIDO">Híbrido</option></select></div>
+        <div class="campo"><label for="t-comision">Comisión AFP</label><select id="t-comision" class="control" formControlName="tipoComisionAfp"><option value="FLUJO">Flujo</option><option value="MIXTA">Mixta</option><option value="SALDO">Saldo</option></select></div>
+        <div class="campo"><label for="t-cuenta-tipo">Tipo de cuenta</label><select id="t-cuenta-tipo" class="control" formControlName="tipoCuenta"><option value="AHORROS">Ahorros</option><option value="CORRIENTE">Corriente</option><option value="CCI">CCI</option><option value="BILLETERA">Billetera</option></select></div>
+        <label class="campo"><input type="checkbox" formControlName="eps" /> EPS</label>
+        <label class="campo"><input type="checkbox" formControlName="sctr" /> SCTR</label>
+        <label class="campo"><input type="checkbox" formControlName="discapacidad" /> Discapacidad</label>
 
         <h4 class="form-seccion completo"><app-icon name="billetera" [size]="15" /> Pensión y pago</h4>
         <div class="campo">
@@ -153,6 +169,7 @@ export class FormTrabajador {
   readonly guardado = output<Trabajador>();
 
   protected readonly guardando = signal(false);
+  protected readonly rmv = signal<number | null>(null);
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     nombres: ['', [Validators.required, Validators.maxLength(150)]],
@@ -171,7 +188,10 @@ export class FormTrabajador {
     numeroCuenta: ['', Validators.pattern(/^[0-9-]{6,30}$/)],
     horaEntrada: [''],
     horaSalida: [''],
-    diasPorSemana: [5]
+    diasPorSemana: [5],
+    tipoDocumento: ['DNI'], nacionalidad: ['Peruana'], regimenLaboral: ['GENERAL'], tipoContrato: ['INDETERMINADO'],
+    finContrato: [''], categoriaOcupacional: ['EMPLEADO'], cuspp: [''], tipoComisionAfp: ['FLUJO'],
+    eps: [false], sctr: [false], modalidad: ['PRESENCIAL'], discapacidad: [false], tipoCuenta: ['AHORROS']
   });
 
   /* Con el DNI (no con carné de extranjería) se traen los nombres de RENIEC, sin pisar lo escrito a mano */
@@ -192,6 +212,15 @@ export class FormTrabajador {
       if (!this.abierto()) {
         return;
       }
+      this.rmv.set(null);
+      this.api.personal.rmvVigente().subscribe({
+        next: ({ rmv }) => {
+          this.rmv.set(rmv);
+          this.form.controls.sueldo.setValidators([Validators.required, Validators.min(rmv)]);
+          this.form.controls.sueldo.updateValueAndValidity();
+        },
+        error: () => this.toast.error('No se pudo cargar la RMV vigente. Intenta de nuevo antes de guardar la ficha.')
+      });
       const t = this.trabajador();
       this.form.reset({
         nombres: t?.nombres ?? '',
@@ -210,7 +239,13 @@ export class FormTrabajador {
         numeroCuenta: t?.numeroCuenta ?? '',
         horaEntrada: t?.horaEntrada?.slice(0, 5) ?? '',
         horaSalida: t?.horaSalida?.slice(0, 5) ?? '',
-        diasPorSemana: t?.diasPorSemana ?? 5
+        diasPorSemana: t?.diasPorSemana ?? 5,
+        tipoDocumento: t?.tipoDocumento ?? 'DNI', nacionalidad: t?.nacionalidad ?? 'Peruana',
+        regimenLaboral: t?.regimenLaboral ?? 'GENERAL', tipoContrato: t?.tipoContrato ?? 'INDETERMINADO',
+        finContrato: t?.finContrato ?? '', categoriaOcupacional: t?.categoriaOcupacional ?? 'EMPLEADO',
+        cuspp: t?.cuspp ?? '', tipoComisionAfp: t?.tipoComisionAfp ?? 'FLUJO', eps: t?.eps ?? false,
+        sctr: t?.sctr ?? false, modalidad: t?.modalidad ?? 'PRESENCIAL', discapacidad: t?.discapacidad ?? false,
+        tipoCuenta: t?.tipoCuenta ?? 'AHORROS'
       });
       this.consulta.reiniciar();
       if (t) {
@@ -236,6 +271,10 @@ export class FormTrabajador {
   }
 
   protected guardar(): void {
+    if (this.rmv() === null) {
+      this.toast.error('Espera a que se cargue la RMV vigente antes de guardar.');
+      return;
+    }
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.toast.info('Revisa los campos marcados en rojo.');
@@ -248,13 +287,20 @@ export class FormTrabajador {
       this.guardando.set(false);
       return;
     }
-    const datos = {
+    const datos: TrabajadorRequest = {
       ...v,
+      tipoDocumento: v.tipoDocumento as TrabajadorRequest['tipoDocumento'],
+      regimenLaboral: v.regimenLaboral as TrabajadorRequest['regimenLaboral'],
+      categoriaOcupacional: v.categoriaOcupacional as TrabajadorRequest['categoriaOcupacional'],
+      tipoComisionAfp: v.tipoComisionAfp as TrabajadorRequest['tipoComisionAfp'],
+      modalidad: v.modalidad as TrabajadorRequest['modalidad'],
+      tipoCuenta: v.tipoCuenta as TrabajadorRequest['tipoCuenta'],
       sueldo: Number(v.sueldo),
       fechaNacimiento: v.fechaNacimiento || null,
       horaEntrada: v.horaEntrada || null,
       horaSalida: v.horaSalida || null,
-      diasPorSemana: Number(v.diasPorSemana)
+      diasPorSemana: Number(v.diasPorSemana),
+      finContrato: v.finContrato || null
     };
     const actual = this.trabajador();
     const peticion = actual ? this.api.personal.actualizar(actual.id, datos) : this.api.personal.registrar(datos);

@@ -48,7 +48,8 @@ export class Login {
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     usuario: ['', Validators.required],
-    clave: ['', Validators.required]
+    clave: ['', Validators.required],
+    codigoMfa: ['']
   });
 
   /* "Olvidé mi contraseña": el pedido le llega al administrador, que pone una clave nueva */
@@ -76,7 +77,7 @@ export class Login {
   }
 
   protected usarCuenta(cuenta: (typeof CUENTAS_DEMO)[number]): void {
-    this.form.setValue({ usuario: cuenta.usuario, clave: cuenta.clave });
+    this.form.setValue({ usuario: cuenta.usuario, clave: cuenta.clave, codigoMfa: '' });
     this.error.set('');
   }
 
@@ -88,9 +89,9 @@ export class Login {
     }
     this.enviando.set(true);
     this.error.set('');
-    const { usuario, clave } = this.form.getRawValue();
+    const { usuario, clave, codigoMfa } = this.form.getRawValue();
     try {
-      await this.auth.iniciarSesion(usuario.trim(), clave);
+      await this.auth.iniciarSesion(usuario.trim(), clave, codigoMfa);
       // La raíz decide el inicio según el rol (panel, inventario, ventas o asistencia)
       await this.router.navigateByUrl('/');
     } catch (e) {

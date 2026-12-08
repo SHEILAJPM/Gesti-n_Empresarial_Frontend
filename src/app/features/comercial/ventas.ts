@@ -9,7 +9,7 @@ import { ApiService } from '../../core/api/api.service';
 import { mensajeDeError } from '../../core/api/errores';
 import { AuthService } from '../../core/auth/auth.service';
 import { TASA_IGV_REFERENCIAL } from '../../core/config/constantes';
-import { Cliente, EstadoFacturacion, EstadoSunat, FormaPago, Producto, Venta } from '../../core/models';
+import { Cliente, EstadoBaja, EstadoFacturacion, EstadoSunat, FormaPago, Producto, Venta } from '../../core/models';
 import { ConfirmService } from '../../core/ui/confirm.service';
 import { ToastService } from '../../core/ui/toast.service';
 import { ErrorCampo, PageHeader, Paginador, Vacio } from '../../shared/bloques';
@@ -33,6 +33,7 @@ export class Ventas {
   private readonly auth = inject(AuthService);
   protected readonly puedeEditar = this.auth.puede('ventas.editar');
   protected readonly puedeAnular = this.auth.puede('ventas.anular');
+  protected readonly puedeReintentarBaja = this.auth.puede('ventas.reintentar-baja');
   protected readonly puedeNotas = this.auth.puede('notas.emitir');
   protected readonly puedeGuias = this.auth.puede('guias.emitir');
   protected readonly soles = soles;
@@ -88,9 +89,10 @@ export class Ventas {
   // ---------- Formulario ----------
   protected readonly panelAbierto = signal(false);
   protected readonly guardando = signal(false);
+  /* Clave estable para reintentos de la misma venta; se renueva al cambiar el formulario o al emitir */
+  private claveIdempotencia: string | null = null;
   protected readonly form = inject(NonNullableFormBuilder).group({
     documentoCliente: ['', Validators.required],
-    numeroComprobante: ['', [Validators.required, Validators.pattern(/^[FB]\d{3}-\d{1,10}$/)]],
     fecha: [hoyIso(), Validators.required]
   });
 
@@ -132,6 +134,15 @@ export class Ventas {
         this.abrir();
       }
     });
+    // Si el usuario edita cualquier dato, el siguiente envío es una venta nueva, no un reintento
+    effect(() => {
+      this.valores();
+      this.lineas();
+      this.observaciones();
+      this.formaPago();
+      this.cuotas();
+      this.claveIdempotencia = null;
+    });
   }
 
   protected cargar(): void {
@@ -167,11 +178,12 @@ export class Ventas {
   }
 
   protected abrir(): void {
-    this.form.reset({ documentoCliente: '', numeroComprobante: '', fecha: hoyIso() });
+    this.form.reset({ documentoCliente: '', fecha: hoyIso() });
     this.lineas.set([nuevaLinea()]);
     this.observaciones.set('');
     this.formaPago.set('CONTADO');
     this.cuotas.set([]);
+    this.claveIdempotencia = null;
     this.panelAbierto.set(true);
   }
 
@@ -284,21 +296,15 @@ export class Ventas {
     setTimeout(quitar, 1000);
   }
 
-  /* Al elegir el cliente pide al backend el siguiente número libre de la serie F001 o B001
-     (considera lo ya emitido en el proveedor de facturación, para no duplicar) */
-  protected alElegirCliente(): void {
-    const tipo = this.tipoComprobante();
-    this.api.ventas.siguienteNumero(tipo).subscribe({
-      next: ({ numero }) => this.form.controls.numeroComprobante.setValue(numero),
-      error: () => {
-        const prefijo = tipo === 'FACTURA' ? 'F001' : 'B001';
-        const usados = this.ventas()
-          .map((v) => v.numeroComprobante)
-          .filter((n) => n.startsWith(`${prefijo}-`))
-          .map((n) => Number(n.split('-')[1]) || 0);
-        this.form.controls.numeroComprobante.setValue(`${prefijo}-${(usados.length ? Math.max(...usados) : 0) + 1}`);
-      }
-    });
+  /* Una clave por intento de venta: si el envío falla y el usuario reintenta sin cambiar nada, el backend
+     devuelve la misma venta en lugar de duplicarla; si edita el formulario, el effect la renueva. */
+  private claveParaVenta(): string {
+    if (!this.claveIdempotencia) {
+      this.claveIdempotencia = globalThis.crypto?.randomUUID
+        ? globalThis.crypto.randomUUID()
+        : `venta-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    }
+    return this.claveIdempotencia;
   }
 
   protected guardar(): void {
@@ -307,11 +313,6 @@ export class Ventas {
       return;
     }
     const datos = this.form.getRawValue();
-    const letra = this.tipoComprobante() === 'FACTURA' ? 'F' : 'B';
-    if (!datos.numeroComprobante.startsWith(letra)) {
-      this.toast.error(`Este cliente requiere ${this.tipoComprobante().toLowerCase()}: el número debe empezar con ${letra}.`);
-      return;
-    }
     const problema = this.problemas()[0];
     if (problema) {
       this.toast.error(problema);
@@ -328,8 +329,9 @@ export class Ventas {
       formaPago: this.formaPago(),
       cuotas: credito ? this.cuotas().map((c) => ({ fechaVencimiento: c.fechaVencimiento, monto: Number(c.monto) })) : [],
       observaciones: this.observaciones().trim() || null
-    }).subscribe({
+    }, this.claveParaVenta()).subscribe({
       next: (venta) => {
+        this.claveIdempotencia = null;
         this.ventas.update((lista) => [venta, ...lista]);
         this.api.productos.listar().subscribe({ next: (productos) => this.productos.set(productos), error: () => undefined });
         const tipo = venta.tipoComprobante === 'FACTURA' ? 'Factura' : 'Boleta';
@@ -346,15 +348,7 @@ export class Ventas {
         }
       },
       error: (e) => {
-        const mensaje = mensajeDeError(e);
-        // Otra persona usó ese número mientras se llenaba el formulario: se carga el siguiente libre para reintentar
-        const libre = /siguiente número libre es ([FB]\d{3}-\d+)/.exec(mensaje)?.[1];
-        if (libre) {
-          this.form.controls.numeroComprobante.setValue(libre);
-          this.toast.info(`Ese número ya se usó. Te dejamos el siguiente libre: ${libre}. Pulsa guardar otra vez.`);
-        } else {
-          this.toast.error(mensaje);
-        }
+        this.toast.error(mensajeDeError(e));
         this.guardando.set(false);
       }
     });
@@ -372,10 +366,39 @@ export class Ventas {
     }
     this.api.ventas.anular(v.id).subscribe({
       next: (anulada) => {
-        this.ventas.update((lista) => lista.map((x) => (x.id === anulada.id ? anulada : x)));
-        this.toast.exito(`${v.numeroComprobante} fue anulada.`);
+        this.reemplazar(anulada);
+        const estadoBaja = anulada.baja?.estado;
+        if (estadoBaja === 'ERROR') {
+          this.toast.error(`${v.numeroComprobante} fue anulada, pero la baja no llegó a SUNAT. Reintenta desde el detalle.`);
+        } else if (estadoBaja === 'PENDIENTE') {
+          this.toast.info(`${v.numeroComprobante} fue anulada · baja pendiente en SUNAT.`);
+        } else if (estadoBaja === 'ACEPTADA') {
+          this.toast.exito(`${v.numeroComprobante} fue anulada y SUNAT aceptó la baja.`);
+        } else {
+          this.toast.exito(`${v.numeroComprobante} fue anulada.`);
+        }
       },
       error: (e) => this.toast.error(mensajeDeError(e))
+    });
+  }
+
+  /* La venta ya está anulada: solo se reenvía la comunicación de baja que quedó pendiente o en error */
+  protected reintentarBaja(v: Venta): void {
+    this.procesandoSunat.set(true);
+    this.api.ventas.reintentarBaja(v.id).subscribe({
+      next: (actualizada) => {
+        this.reemplazar(actualizada);
+        this.procesandoSunat.set(false);
+        if (actualizada.baja?.estado === 'ACEPTADA') {
+          this.toast.exito('SUNAT aceptó la baja del comprobante.');
+        } else {
+          this.toast.error(actualizada.baja?.mensaje ?? 'No se pudo enviar la baja.');
+        }
+      },
+      error: (e) => {
+        this.toast.error(mensajeDeError(e));
+        this.procesandoSunat.set(false);
+      }
     });
   }
 
@@ -388,6 +411,15 @@ export class Ventas {
       case 'EXCEPCION': return { texto: 'Excepción', clase: 'badge-peligro' };
       case 'ERROR': return { texto: 'Error de envío', clase: 'badge-peligro' };
       default: return { texto: 'No enviado', clase: '' };
+    }
+  }
+
+  protected etiquetaBaja(estado: EstadoBaja | undefined): { texto: string; clase: string } {
+    switch (estado) {
+      case 'ACEPTADA': return { texto: 'Baja aceptada por SUNAT', clase: 'badge-exito' };
+      case 'PENDIENTE': return { texto: 'Baja pendiente', clase: 'badge-alerta' };
+      case 'ERROR': return { texto: 'Baja con error', clase: 'badge-peligro' };
+      default: return { texto: 'No requiere baja', clase: '' };
     }
   }
 

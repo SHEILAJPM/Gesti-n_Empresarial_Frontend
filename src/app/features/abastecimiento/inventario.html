@@ -230,6 +230,12 @@
               <input type="number" class="control num" min="0" step="any" [value]="l.cantidad ?? ''"
                 (input)="cambiarCantidad(l.clave, $any($event.target).value)" />
             </label>
+            @if (operacion() === 'ENTRADA') {
+              <label>Costo unitario (S/.)
+                <input type="number" class="control num" min="0.0001" step="0.0001" [value]="l.costoUnitario ?? ''"
+                  (input)="cambiarCosto(l.clave, $any($event.target).value)" />
+              </label>
+            }
             <div class="dato"><span>En sistema</span><strong class="num">{{ p ? cantidad(p.stock) : '—' }}</strong></div>
             @if (operacion() === 'AJUSTE') {
               @let d = diferencia(l);

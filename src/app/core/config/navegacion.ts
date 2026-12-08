@@ -75,13 +75,16 @@ export const MENU: GrupoMenu[] = [
       { ruta: '/cobranzas', titulo: 'Cuentas por cobrar', icono: 'bajada', permiso: 'cobranzas.ver' },
       { ruta: '/pagos', titulo: 'Pagos', icono: 'billetera', permiso: 'pagos.ver' },
       { ruta: '/conciliacion', titulo: 'Conciliación bancaria', icono: 'banco', permiso: 'conciliacion.ver' },
-      { ruta: '/tributario', titulo: 'Tributario', icono: 'banco', permiso: 'tributario.ver' }
+      { ruta: '/tributario', titulo: 'Tributario', icono: 'banco', permiso: 'tributario.ver' },
+      { ruta: '/sire', titulo: 'SIRE y PLE', icono: 'documento', permiso: 'sire.ver' }
     ]
   },
   {
     titulo: 'Sistema',
     items: [
       { ruta: '/usuarios', titulo: 'Usuarios', icono: 'escudo', permiso: 'usuarios.ver' },
+      { ruta: '/privacidad', titulo: 'Datos personales y derechos ARCO', icono: 'escudo', permiso: 'privacidad.arco' },
+      { ruta: '/seguridad/mfa', titulo: 'Verificación en dos pasos', icono: 'escudo', permiso: 'seguridad.mfa' },
       { ruta: '/bitacora', titulo: 'Bitácora', icono: 'historial', permiso: 'bitacora.ver' },
       { ruta: '/sede', titulo: 'Sede y ubicación', icono: 'ubicacion', permiso: 'sede.ver' },
       { ruta: '/sedes', titulo: 'Sedes', icono: 'edificio', permiso: 'sedes.ver' }

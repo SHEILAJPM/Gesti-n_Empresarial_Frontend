@@ -1,6 +1,7 @@
 <div class="pila">
   <app-page-header seccion="Finanzas" titulo="Pagos" descripcion="Programa y registra pagos a trabajadores y proveedores.">
     <button type="button" class="btn btn-primario" (click)="abrir()"><app-icon name="mas" [size]="17" /> Programar pago</button>
+    <button type="button" class="btn" (click)="loteAbierto.set(!loteAbierto())"><app-icon name="bajada" [size]="16" /> Pago masivo</button>
     <button type="button" class="btn" [disabled]="!pagos().length" (click)="exportarExcel()" title="Descargar en Excel (CSV)"><app-icon name="bajada" [size]="16" /> Excel</button>
   </app-page-header>
 
@@ -71,10 +72,12 @@
                 <td><span class="badge punto" [class]="v.clase">{{ v.texto }}</span></td>
                 <td>
                   <div class="acciones" style="opacity: 1">
-                    @if (p.estado === 'PENDIENTE') {
+                    @if (p.estado === 'PENDIENTE_APROBACION') {
+                      <button type="button" class="btn btn-sm btn-primario" [disabled]="pagandoId() === p.id" (click)="aprobar(p)">Aprobar</button>
+                    } @else if (p.estado === 'PENDIENTE' || p.estado === 'PENDIENTE_EJECUCION') {
                       <button type="button" class="btn btn-sm" [class.btn-primario]="p.dias <= 0" [disabled]="pagandoId() === p.id" (click)="pagar(p)">
                         @if (pagandoId() === p.id) { <span class="spinner"></span> } @else { <app-icon name="check" [size]="15" /> }
-                        Pagar
+                        {{ p.estado === 'PENDIENTE_EJECUCION' ? 'Ejecutar' : 'Pagar' }}
                       </button>
                     }
                   </div>
@@ -93,6 +96,72 @@
     }
   </article>
 </div>
+
+@if (loteAbierto()) {
+  <article class="card pila" style="margin-top: 18px">
+    <header class="panel-cabecera">
+      <div><h3>Archivo de pago masivo</h3><p class="muted">Solo incluye pagos aprobados o bajo el umbral de doble aprobación. Cada pago solo puede exportarse una vez.</p></div>
+      <button type="button" class="btn btn-fantasma" (click)="loteAbierto.set(false)">Cerrar</button>
+    </header>
+    <div class="form-grid">
+      <div class="campo">
+        <label for="lote-canal">Canal de destino</label>
+        <select id="lote-canal" class="control" [value]="canalLote()" (change)="canalLote.set($any($event.target).value)">
+          <option value="BANCO">Cuenta bancaria</option><option value="BILLETERA">Billetera móvil</option>
+        </select>
+      </div>
+      <div class="campo">
+        <label for="lote-banco">Banco de origen</label>
+        <input id="lote-banco" class="control" [value]="bancoOrigenLote()" (input)="bancoOrigenLote.set($any($event.target).value)" maxlength="20" />
+      </div>
+      <div class="campo">
+        <label for="lote-cuenta">Cuenta de cargo</label>
+        <input id="lote-cuenta" class="control" [value]="cuentaCargoLote()" (input)="cuentaCargoLote.set($any($event.target).value)" maxlength="40" />
+      </div>
+      <div class="campo">
+        <label for="lote-fecha">Fecha de proceso</label>
+        <input id="lote-fecha" type="date" class="control" [value]="fechaLote()" (input)="fechaLote.set($any($event.target).value)" />
+      </div>
+    </div>
+    <div class="tabla-contenedor"><table class="tabla">
+      <thead><tr><th></th><th>Trabajador</th><th>Concepto</th><th class="right">Monto</th></tr></thead>
+      <tbody>
+        @for (p of pagosElegiblesLote(); track p.id) {
+          <tr>
+            <td><input type="checkbox" [checked]="seleccionLote().has(p.id)" (change)="alternarPagoLote(p.id)"
+              [attr.aria-label]="'Incluir pago a ' + p.beneficiario" /></td>
+            <td><strong>{{ p.beneficiario }}</strong><small class="muted" style="display:block">{{ p.identificacion }}</small></td>
+            <td>{{ p.concepto }} <small class="badge" [class.badge-info]="p.estado === 'PENDIENTE_EJECUCION'">{{ p.estado === 'PENDIENTE_EJECUCION' ? 'Aprobado' : 'Sin doble aprobación' }}</small></td>
+            <td class="right num">{{ soles(p.monto) }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="4" class="muted">No hay pagos de trabajadores elegibles para exportar.</td></tr>
+        }
+      </tbody>
+    </table></div>
+    <div class="acciones">
+      <span class="muted">{{ seleccionLote().size }} pagos seleccionados</span>
+      <button type="button" class="btn btn-primario" [disabled]="generandoLote() || !seleccionLote().size" (click)="generarLote()">
+        @if (generandoLote()) { <span class="spinner"></span> Generando… } @else { <app-icon name="bajada" [size]="16" /> Generar y descargar archivo }
+      </button>
+    </div>
+  </article>
+}
+
+@if (lotes().length) {
+  <article class="card entrada">
+    <header class="panel-cabecera"><div><h3>Archivos de pago generados</h3><p class="muted">Trazabilidad de lotes; cada pago ya exportado queda bloqueado para nuevos archivos.</p></div></header>
+    <div class="tabla-contenedor"><table class="tabla">
+      <thead><tr><th>Código</th><th>Canal</th><th>Proceso</th><th>Pagos</th><th class="right">Total</th><th></th></tr></thead>
+      <tbody>@for (l of lotes(); track l.id) {
+        <tr><td><strong>{{ l.codigoLote }}</strong><small class="muted" style="display:block">{{ l.nombreArchivo }}</small></td>
+          <td>{{ l.canal === 'BANCO' ? 'Banco' : 'Billetera' }}</td><td>{{ l.fechaProceso | date: 'd MMM y' }}</td>
+          <td>{{ l.cantidadPagos }}</td><td class="right num">{{ soles(l.montoTotal) }}</td>
+          <td><button type="button" class="btn btn-sm" (click)="descargarLote(l)"><app-icon name="bajada" [size]="15" /> Descargar</button></td></tr>
+      }</tbody>
+    </table></div>
+  </article>
+}
 
 <app-panel [abierto]="panelAbierto()" (cerrar)="panelAbierto.set(false)" etiqueta="Finanzas" titulo="Programar pago"
   descripcion="Queda pendiente hasta que lo marques como pagado.">

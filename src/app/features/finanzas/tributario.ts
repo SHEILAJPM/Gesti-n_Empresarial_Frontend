@@ -1,10 +1,11 @@
 import { DatePipe, TitleCasePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Subject, catchError, debounceTime, forkJoin, of, switchMap } from 'rxjs';
 import { ApiService } from '../../core/api/api.service';
 import { mensajeDeError } from '../../core/api/errores';
 import { AuthService } from '../../core/auth/auth.service';
-import { Compra, ConfiguracionTributaria, ResumenTributario, Simulacion, Venta } from '../../core/models';
+import { Compra, ConfiguracionTributaria, ParametroNormativo, ResumenTributario, Simulacion, Venta } from '../../core/models';
 import { ToastService } from '../../core/ui/toast.service';
 import { PageHeader } from '../../shared/bloques';
 import { Contador } from '../../shared/contador';
@@ -15,7 +16,7 @@ import { Icon } from '../../shared/icon';
 
 @Component({
   selector: 'app-tributario',
-  imports: [DatePipe, TitleCasePipe, PageHeader, Icon, Contador, GraficoBarras],
+  imports: [DatePipe, TitleCasePipe, RouterLink, PageHeader, Icon, Contador, GraficoBarras],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tributario.html',
   styleUrl: './tributario.scss'
@@ -34,6 +35,7 @@ export class Tributario {
   private readonly compras = signal<Compra[]>([]);
 
   protected readonly configuracion = signal<ConfiguracionTributaria[]>([]);
+  protected readonly parametrosNormativos = signal<ParametroNormativo[]>([]);
   protected readonly editandoTasa = signal(false);
   protected readonly guardandoTasa = signal(false);
 
@@ -101,6 +103,8 @@ export class Tributario {
       this.cargarResumen();
     });
     this.simular$.next();
+    this.api.tributario.parametros().pipe(catchError(() => of([] as ParametroNormativo[])))
+      .subscribe((lista) => this.parametrosNormativos.set(lista));
   }
 
   protected moverMes(delta: number): void {
@@ -156,10 +160,29 @@ export class Tributario {
     });
   }
 
-  /* Archivos TXT del Programa de Libros Electrónicos de SUNAT */
-  protected descargarPle(libro: 'ventas' | 'compras'): void {
+  protected crearVersionParametro(parametro: ParametroNormativo, valor: string, vigenteDesde: string): void {
+    if (!this.puedeConfigurar || !valor.trim() || !vigenteDesde) return;
+    this.api.tributario.crearParametro({ codigo: parametro.codigo, categoria: parametro.categoria,
+      valor: valor.trim(), tipoDato: parametro.tipoDato, descripcion: parametro.descripcion,
+      vigenteDesde, vigenteHasta: null, fuenteNormativa: parametro.fuenteNormativa }).subscribe({
+      next: (creado) => {
+        this.toast.exito(`Nueva versión de ${creado.codigo} vigente desde ${creado.vigenteDesde}.`);
+        this.api.tributario.parametros().subscribe((items) => this.parametrosNormativos.set(items));
+      },
+      error: (e) => this.toast.error(mensajeDeError(e))
+    });
+  }
+
+  /* Archivos TXT del Programa de Libros Electrónicos de SUNAT (Kárdex o pre-SIRE) */
+  protected descargarPle(libro: 'ventas' | 'compras' | 'kardex'): void {
     const p = this.periodo();
-    const llamada = libro === 'ventas' ? this.api.sunat.pleVentas(p.getFullYear(), p.getMonth() + 1) : this.api.sunat.pleCompras(p.getFullYear(), p.getMonth() + 1);
+    const anio = p.getFullYear();
+    const mes = p.getMonth() + 1;
+    const llamada = libro === 'kardex'
+      ? this.api.sunat.pleKardex(anio, mes)
+      : libro === 'ventas'
+        ? this.api.sunat.pleVentas(anio, mes)
+        : this.api.sunat.pleCompras(anio, mes);
     llamada.subscribe({
       next: (r) => guardarDescarga(r, `ple-${libro}.txt`),
       error: (e) => this.toast.error(mensajeDeError(e))
