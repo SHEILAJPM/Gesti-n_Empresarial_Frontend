@@ -261,7 +261,7 @@ export class Productos {
     }
     const crudo = this.form.getRawValue();
     const datos = { ...crudo, valorUnitario: Number(crudo.valorUnitario), stockMinimo: this.esServicio() ? 0 : Number(crudo.stockMinimo) || 0,
-      codigoBarras: this.esServicio() ? null : crudo.codigoBarras.trim() || null };
+      codigoBarras: this.esServicio() ? null : crudo.codigoBarras.trim() || null, version: this.editando()?.version };
     const actual = this.editando();
     this.guardando.set(true);
     (actual ? this.api.productos.actualizar(actual.id, datos) : this.api.productos.crear(datos)).subscribe({

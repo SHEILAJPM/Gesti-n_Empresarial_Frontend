@@ -30,6 +30,8 @@ interface FilaPago extends Pago {
   templateUrl: './pagos.html'
 })
 export class Pagos {
+  private clavePostPendiente: { cuerpo: string; clave: string } | null = null;
+  private clavePara(datos: unknown): string { const cuerpo = JSON.stringify(datos); if (!this.clavePostPendiente || this.clavePostPendiente.cuerpo !== cuerpo) this.clavePostPendiente = { cuerpo, clave: crypto.randomUUID() }; return this.clavePostPendiente.clave; }
   private readonly api = inject(ApiService);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
@@ -224,15 +226,16 @@ export class Pagos {
     this.guardando.set(true);
     const { beneficiario, concepto, monto, fechaProgramada } = this.form.getRawValue();
     const tipo = this.tipo();
-    this.api.pagos.registrar({
+    const datos = {
       tipoBeneficiario: tipo,
       documentoIdentidad: tipo === 'TRABAJADOR' ? beneficiario : null,
       rucProveedor: tipo === 'PROVEEDOR' ? beneficiario : null,
       concepto,
       monto: Number(monto),
       fechaProgramada
-    }).subscribe({
-      next: (pago) => {
+    };
+    this.api.pagos.registrar(datos, this.clavePara(datos)).subscribe({
+      next: (pago) => { this.clavePostPendiente = null;
         this.pagos.update((lista) => [pago, ...lista]);
         this.toast.exito(`Pago de ${soles(pago.monto)} programado.`);
         this.panelAbierto.set(false);

@@ -130,7 +130,7 @@ export class Clientes {
     }
     this.guardando.set(true);
     const actual = this.editando();
-    const datos = this.form.getRawValue();
+    const datos = { ...this.form.getRawValue(), ...(actual ? { version: actual.version } : {}) };
     const peticion = actual ? this.api.clientes.actualizar(actual.id, datos) : this.api.clientes.registrar(datos);
     peticion.subscribe({
       next: (c) => {

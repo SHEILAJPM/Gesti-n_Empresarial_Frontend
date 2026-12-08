@@ -122,6 +122,7 @@ export class ApiService {
   };
 
   readonly ventas = {
+    bajasPendientes: () => this.get<Venta[]>('/api/ventas/bajas-pendientes'),
     listar: () => this.get<Venta[]>('/api/ventas'),
     /* Con el detalle (líneas y cuotas) */
     obtener: (id: number) => this.get<Venta>(`/api/ventas/${id}`),
@@ -153,15 +154,15 @@ export class ApiService {
 
   readonly compras = {
     listar: () => this.get<Compra[]>('/api/compras'),
-    registrar: (datos: CompraRequest) => this.post<Compra>('/api/compras', datos),
+    registrar: (datos: CompraRequest, clave?: string) => this.http.post<Compra>(this.url('/api/compras'), datos, clave ? { headers: { 'Idempotency-Key': clave } } : undefined),
     actualizar: (id: number, datos: CompraRequest) => this.put<Compra>(`/api/compras/${id}`, datos),
-    eliminar: (id: number) => this.delete(`/api/compras/${id}`)
+    anular: (id: number, motivo: string) => this.http.patch<Compra>(this.url(`/api/compras/${id}/anular`), { motivo })
   };
 
   readonly pagos = {
     listar: () => this.get<Pago[]>('/api/pagos'),
     porTrabajador: (id: number) => this.get<Pago[]>(`/api/pagos/trabajador/${id}`),
-    registrar: (datos: PagoRequest) => this.post<Pago>('/api/pagos', datos),
+    registrar: (datos: PagoRequest, clave?: string) => this.http.post<Pago>(this.url('/api/pagos'), datos, clave ? { headers: { 'Idempotency-Key': clave } } : undefined),
     aprobar: (id: number) => this.put<Pago>(`/api/pagos/${id}/aprobar`, null),
     pagar: (id: number) => this.put<Pago>(`/api/pagos/${id}/pagar`, null),
     lotes: () => this.get<LotePago[]>('/api/pagos/lotes'),

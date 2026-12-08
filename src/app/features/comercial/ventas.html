@@ -26,7 +26,19 @@
       [detalle]="conProblemas() ? conProblemas() + ' con observaciones' : anuladas() + ' anuladas'" />
   </section>
 
-  <article class="card entrada">
+  @if (puedeReintentarBaja && bajasPendientes().length) {
+  <article class="card card-cuerpo pila">
+    <h2>Bajas SUNAT pendientes ({{ bajasPendientes().length }})</h2>
+    @for (v of bajasPendientes(); track v.id) {
+      <div class="fila" style="display:flex; justify-content:space-between; align-items:center; gap:12px">
+        <span><strong class="mono">{{ v.numeroComprobante }}</strong> · {{ v.nombreCliente }} <small class="muted">{{ v.baja.mensaje }}</small></span>
+        <button type="button" class="btn btn-sm btn-primario" [disabled]="procesandoSunat()" (click)="reintentarBaja(v)">Reintentar</button>
+      </div>
+    }
+  </article>
+}
+
+<article class="card entrada">
     <div class="filtros">
       <div class="control-icono busqueda">
         <app-icon name="buscar" [size]="16" />

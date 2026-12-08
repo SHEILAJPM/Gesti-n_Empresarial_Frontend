@@ -225,12 +225,14 @@ export interface DocumentoRequest {
 
 export interface Proveedor {
   id: number;
+  version: number;
   ruc: string;
   razonSocial: string;
   direccion: string | null;
 }
 
 export interface ProveedorRequest {
+  version?: number;
   ruc: string;
   razonSocial: string;
   direccion: string | null;
@@ -248,18 +250,21 @@ export interface DocumentoConsultado {
 
 export interface Cliente {
   id: number;
+  version: number;
   documento: string;
   nombre: string;
   tipoDocumento: TipoDocumento;
 }
 
 export interface ClienteRequest {
+  version?: number;
   documento: string;
   nombre: string;
 }
 
 export interface Compra {
   id: number;
+  version: number;
   proveedorId: number;
   rucProveedor: string;
   razonSocialProveedor: string;
@@ -269,9 +274,13 @@ export interface Compra {
   igv: number;
   montoTotal: number;
   tasaAplicada: number;
+  anulada: boolean;
+  anuladaEn: string | null;
+  motivoAnulacion: string | null;
 }
 
 export interface CompraRequest {
+  version?: number;
   ruc: string;
   numeroComprobante: string;
   montoSinIgv: number;
@@ -327,6 +336,7 @@ export interface VentaCuota {
 /* Producto o servicio del catálogo; valorUnitario es SIN IGV. Los servicios (ZZ, HUR) no manejan stock. */
 export interface Producto {
   id: number;
+  version: number;
   codigo: string;
   descripcion: string;
   unidad: string;
@@ -340,7 +350,7 @@ export interface Producto {
 }
 
 /* El stock no se edita en el catálogo: cambia con los movimientos de Inventario y con las ventas */
-export type ProductoRequest = Omit<Producto, 'id' | 'activo' | 'manejaStock' | 'stock' | 'codigoBarras'> & { codigoBarras?: string | null };
+export type ProductoRequest = Omit<Producto, 'id' | 'version' | 'activo' | 'manejaStock' | 'stock' | 'codigoBarras'> & { version?: number; codigoBarras?: string | null };
 
 // ---------- Inventario ----------
 
@@ -433,6 +443,7 @@ export interface ComunicacionBaja {
   estado: EstadoBaja;
   intentos: number;
   fechaUltimoIntento: string | null;
+  fechaSiguienteIntento: string | null;
   fechaAceptacion: string | null;
   mensaje: string | null;
 }

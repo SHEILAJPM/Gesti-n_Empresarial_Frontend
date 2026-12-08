@@ -46,6 +46,7 @@ export class Ventas {
 
   protected readonly cargando = signal(true);
   protected readonly ventas = signal<Venta[]>([]);
+  protected readonly bajasPendientes = signal<Venta[]>([]);
   protected readonly facturacion = signal<EstadoFacturacion | null>(null);
   protected readonly detalleSunat = signal<Venta | null>(null);
   protected readonly procesandoSunat = signal(false);
@@ -149,16 +150,18 @@ export class Ventas {
     this.cargando.set(true);
     forkJoin({
       ventas: this.api.ventas.listar(),
+      bajasPendientes: this.puedeReintentarBaja ? this.api.ventas.bajasPendientes() : of([] as Venta[]),
       clientes: this.api.clientes.listar(),
       facturacion: this.api.facturacion.estado().pipe(catchError(() => of(null))),
       productos: this.api.productos.listar().pipe(catchError(() => of([] as Producto[]))),
       unidades: this.api.productos.unidades().pipe(catchError(() => of(null)))
     }).subscribe({
-      next: ({ ventas, clientes, facturacion, productos, unidades }) => {
+      next: ({ ventas, bajasPendientes, clientes, facturacion, productos, unidades }) => {
         this.facturacion.set(facturacion);
         this.productos.set(productos);
         if (unidades) this.unidades.set(unidades);
         this.ventas.set(ventas.sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id));
+        this.bajasPendientes.set(bajasPendientes);
         this.clientes.set(clientes.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')));
         this.cargando.set(false);
       },
@@ -388,6 +391,7 @@ export class Ventas {
     this.api.ventas.reintentarBaja(v.id).subscribe({
       next: (actualizada) => {
         this.reemplazar(actualizada);
+        if (actualizada.baja?.estado === 'ACEPTADA') this.bajasPendientes.update((lista) => lista.filter((x) => x.id !== actualizada.id));
         this.procesandoSunat.set(false);
         if (actualizada.baja?.estado === 'ACEPTADA') {
           this.toast.exito('SUNAT aceptó la baja del comprobante.');
@@ -432,6 +436,7 @@ export class Ventas {
     this.api.ventas.consultarSunat(v.id).subscribe({
       next: (actualizada) => {
         this.reemplazar(actualizada);
+        if (actualizada.baja?.estado === 'ACEPTADA') this.bajasPendientes.update((lista) => lista.filter((x) => x.id !== actualizada.id));
         this.procesandoSunat.set(false);
         this.toast.info(`SUNAT: ${this.etiquetaSunat(actualizada.sunat.estado).texto}.`);
       },
@@ -447,6 +452,7 @@ export class Ventas {
     this.api.ventas.reenviarSunat(v.id).subscribe({
       next: (actualizada) => {
         this.reemplazar(actualizada);
+        if (actualizada.baja?.estado === 'ACEPTADA') this.bajasPendientes.update((lista) => lista.filter((x) => x.id !== actualizada.id));
         this.procesandoSunat.set(false);
         const e = actualizada.sunat.estado;
         if (e === 'ACEPTADO' || e === 'PENDIENTE') {
