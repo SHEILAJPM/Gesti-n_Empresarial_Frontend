@@ -22,6 +22,7 @@ interface LineaMovimiento {
   clave: number;
   productoId: number | null;
   cantidad: number | null;
+  costoUnitario: number | null;
 }
 
 const CANTIDAD = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 3 });
@@ -100,6 +101,9 @@ export class Inventario {
     const valida = (c: number | null) => c !== null && !isNaN(c) && (op === 'AJUSTE' ? c >= 0 : c > 0);
     if (lineas.some((l) => !valida(l.cantidad))) {
       lista.push(op === 'AJUSTE' ? 'Escribe el conteo de cada producto (0 si no hay).' : 'Las cantidades deben ser mayores a cero.');
+    }
+    if (op === 'ENTRADA' && lineas.some((l) => l.costoUnitario === null || !Number.isFinite(l.costoUnitario) || l.costoUnitario <= 0)) {
+      lista.push('Indica un costo unitario mayor a cero para cada producto que ingresa.');
     }
     if (op === 'SALIDA') {
       for (const l of lineas) {
@@ -215,7 +219,7 @@ export class Inventario {
     this.compraId.set(null);
     this.referencia.set('');
     this.observacion.set('');
-    this.lineas.set([{ clave: siguienteClave++, productoId: producto?.id ?? null, cantidad: op === 'AJUSTE' ? producto?.stock ?? null : null }]);
+    this.lineas.set([{ clave: siguienteClave++, productoId: producto?.id ?? null, cantidad: op === 'AJUSTE' ? producto?.stock ?? null : null, costoUnitario: null }]);
     this.panelMovimiento.set(true);
     if (!this.comprasCargadas) {
       this.comprasCargadas = true;
@@ -259,7 +263,7 @@ export class Inventario {
   }
 
   protected agregarLinea(): void {
-    this.lineas.update((ls) => [...ls, { clave: siguienteClave++, productoId: null, cantidad: null }]);
+    this.lineas.update((ls) => [...ls, { clave: siguienteClave++, productoId: null, cantidad: null, costoUnitario: null }]);
   }
 
   protected quitarLinea(clave: number): void {
@@ -279,9 +283,14 @@ export class Inventario {
     this.lineas.update((ls) => ls.map((l) => (l.clave === clave ? { ...l, cantidad } : l)));
   }
 
+  protected cambiarCosto(clave: number, valor: string): void {
+    const costoUnitario = valor === '' ? null : Number(valor);
+    this.lineas.update((ls) => ls.map((l) => (l.clave === clave ? { ...l, costoUnitario } : l)));
+  }
+
   /* Conteo general: una línea por producto activo, partiendo de lo que dice el sistema */
   protected contarTodo(): void {
-    this.lineas.set(this.opcionesProducto().map((p) => ({ clave: siguienteClave++, productoId: p.id, cantidad: p.stock })));
+    this.lineas.set(this.opcionesProducto().map((p) => ({ clave: siguienteClave++, productoId: p.id, cantidad: p.stock, costoUnitario: null })));
   }
 
   protected producto(id: number | null): ProductoStock | undefined {
@@ -313,7 +322,7 @@ export class Inventario {
       compraId,
       referencia: this.referencia().trim() || null,
       observacion: this.observacion().trim() || null,
-      lineas: this.lineas().map((l) => ({ productoId: l.productoId as number, cantidad: Number(l.cantidad) }))
+      lineas: this.lineas().map((l) => ({ productoId: l.productoId as number, cantidad: Number(l.cantidad), costoUnitario: op === 'ENTRADA' ? Number(l.costoUnitario) : null }))
     }).subscribe({
       next: (hechos) => {
         const n = hechos.length;

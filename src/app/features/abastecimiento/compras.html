@@ -54,7 +54,7 @@
           <tbody>
             @for (c of tabla.visibles(); track c.id; let i = $index) {
               <tr [style.--i]="i">
-                <td><strong class="mono">{{ c.numeroComprobante }}</strong></td>
+                <td><strong class="mono">{{ c.numeroComprobante }}</strong>@if (c.anulada) { <span class="badge badge-peligro" [title]="c.motivoAnulacion">Anulada</span> }</td>
                 <td>
                   <div class="celda-persona">
                     <span class="avatar" [style.background]="colorAvatar(c.razonSocialProveedor)">{{ iniciales(c.razonSocialProveedor) }}</span>
@@ -68,8 +68,8 @@
                 @if (puedeEditar) {
                   <td>
                     <div class="acciones">
-                      <button type="button" class="btn btn-fantasma btn-icono btn-sm" (click)="abrir(c)" aria-label="Editar"><app-icon name="editar" [size]="16" /></button>
-                      <button type="button" class="btn btn-fantasma btn-icono btn-sm" (click)="eliminar(c)" aria-label="Eliminar"><app-icon name="eliminar" [size]="16" /></button>
+                      
+                      <button type="button" class="btn btn-fantasma btn-icono btn-sm" (click)="anular(c)" aria-label="Anular" [disabled]="c.anulada"><app-icon name="anular" [size]="16" /></button>
                     </div>
                   </td>
                 }

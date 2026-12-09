@@ -116,7 +116,7 @@ export class Proveedores {
     this.guardando.set(true);
     const actual = this.editando();
     const valores = this.form.getRawValue();
-    const datos = { ...valores, direccion: valores.direccion.trim() || null };
+    const datos = { ...valores, direccion: valores.direccion.trim() || null, version: actual?.version };
     const peticion = actual ? this.api.proveedores.actualizar(actual.id, datos) : this.api.proveedores.registrar(datos);
     peticion.subscribe({
       next: (p) => {

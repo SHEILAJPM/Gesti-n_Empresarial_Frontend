@@ -1,6 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
-/* El backend responde ErrorResponse { mensaje, errores } o, en algunos controllers, un texto plano */
+interface ErrorResponseBackend {
+  mensaje?: unknown;
+  errores?: unknown;
+}
+
+/* El backend responde ErrorResponse { mensaje, errores }; algunos endpoints externos pueden devolver texto plano. */
 export function mensajeDeError(error: unknown): string {
   if (!(error instanceof HttpErrorResponse)) {
     return 'Ocurrió un error inesperado.';
@@ -13,13 +18,21 @@ export function mensajeDeError(error: unknown): string {
     return cuerpo;
   }
   if (cuerpo && typeof cuerpo === 'object') {
-    const errores = cuerpo.errores as Record<string, string> | undefined;
-    if (errores && Object.keys(errores).length) {
-      return Object.values(errores).join(' · ');
+    const respuesta = cuerpo as ErrorResponseBackend;
+    const errores = respuesta.errores;
+    if (errores && typeof errores === 'object' && !Array.isArray(errores)) {
+      const mensajes = Object.values(errores).filter(
+        (valor): valor is string => typeof valor === 'string' && valor.trim().length > 0,
+      );
+      if (mensajes.length) return mensajes.join(' · ');
     }
-    if (cuerpo.mensaje) {
-      return cuerpo.mensaje as string;
+    if (typeof respuesta.mensaje === 'string' && respuesta.mensaje.trim()) {
+      return respuesta.mensaje;
     }
   }
-  return `Error ${error.status}: ${error.statusText || 'solicitud rechazada'}`;
+  const estado =
+    error.statusText && error.statusText !== 'Unknown Error'
+      ? error.statusText
+      : 'solicitud rechazada';
+  return `Error ${error.status}: ${estado}`;
 }

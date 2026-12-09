@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL } from '../config/constantes';
 import {
-  CeseRequest, Cliente, ClienteRequest, DocumentoConsultado, EstadoFacturacion, IntentoMarcacion, MiBoleta, MiPerfil, Sede, TipoComprobante, Compra, CompraRequest, ConfiguracionTributaria, Documento, DocumentoRequest,
+  CeseRequest, Cliente, ClienteRequest, DocumentoConsultado, EstadoFacturacion, IntentoMarcacion, MiBoleta, MiPerfil, Sede, TipoComprobante, Compra, CompraRequest, ConfiguracionTributaria, Documento, DocumentoRequest, Derechohabiente, DerechohabienteRequest,
   Marcacion, MarcarRequest, Pago, PagoRequest, Planilla, Proveedor, ProveedorRequest, ResumenAsistencia, ResumenTributario, Simulacion,
   Trabajador, TrabajadorRequest, Usuario, UsuarioRequest, Venta, VentaRequest, Producto, ProductoRequest,
   MotivosNota, Nota, NotaRequest, Guia, GuiaRequest, CuentaPorCobrar, EstadoDeCuenta, MedioPago, ResumenCobranza,
@@ -13,7 +13,8 @@ import {
   Sobretiempo, SobretiempoRequest, DescuentoProgramado, DescuentoRequest, AcuerdoVacacional, AcuerdoRequest, ResultadoBeneficio, Liquidacion,
   SedeDetalle, SedeRequest, Almacen, AlmacenRequest, Cotizacion, CotizacionRequest, EstadoCotizacion, OrdenCompra, OrdenCompraRequest,
   RecibirOrdenRequest, LineaExtracto, ResultadoImportacion, CandidatoConciliacion, MovimientoBancario, ResumenConciliacion,
-  TipoConciliacion, AvanceVendedor, MetaRequest, FormaPago
+  TipoConciliacion, AvanceVendedor, MetaRequest, FormaPago, CrearSolicitudArco, SeguimientoArco, SolicitudArco,
+  ParametroNormativo, PeriodoTributario, SirePropuesta, TipoRegistroSire, ValidacionPeriodo, LotePago, CanalLotePago
 } from '../models';
 import type { RespuestaLogin } from '../auth/auth.service';
 
@@ -25,6 +26,14 @@ export class ApiService {
   private readonly http = inject(HttpClient);
 
   readonly personal = {
+    rmvVigente: () => this.get<{ rmv: number }>('/api/personal/parametros/rmv'),
+    derechohabientes: (trabajadorId: number) => this.get<Derechohabiente[]>(`/api/personal/${trabajadorId}/derechohabientes`),
+    agregarDerechohabiente: (trabajadorId: number, datos: DerechohabienteRequest) =>
+      this.post<Derechohabiente>(`/api/personal/${trabajadorId}/derechohabientes`, datos),
+    actualizarDerechohabiente: (trabajadorId: number, id: number, datos: DerechohabienteRequest) =>
+      this.put<Derechohabiente>(`/api/personal/${trabajadorId}/derechohabientes/${id}`, datos),
+    desactivarDerechohabiente: (trabajadorId: number, id: number) =>
+      this.http.patch<Derechohabiente>(this.url(`/api/personal/${trabajadorId}/derechohabientes/${id}/desactivar`), null),
     listar: () => this.get<Trabajador[]>('/api/personal'),
     obtener: (id: number) => this.get<Trabajador>(`/api/personal/${id}`),
     registrar: (datos: TrabajadorRequest) => this.post<Trabajador>('/api/personal', datos),
@@ -49,7 +58,10 @@ export class ApiService {
     olvideClave: (usuario: string) => this.post<{ mensaje: string }>('/api/auth/olvide-clave', { usuario }),
     /* Devuelve un token nuevo: las demás sesiones del usuario se cierran */
     cambiarClave: (claveActual: string, claveNueva: string) =>
-      this.put<RespuestaLogin>('/api/auth/clave', { claveActual, claveNueva })
+      this.put<RespuestaLogin>('/api/auth/clave', { claveActual, claveNueva }),
+    iniciarMfa: () => this.post<{ secreto: string; uri: string }>('/api/auth/mfa/iniciar', null),
+    estadoMfa: () => this.get<{ habilitado: boolean }>('/api/auth/mfa/estado'),
+    confirmarMfa: (codigo: string) => this.post<{ mensaje: string }>('/api/auth/mfa/confirmar', { codigo })
   };
 
   readonly documentos = {
@@ -110,11 +122,16 @@ export class ApiService {
   };
 
   readonly ventas = {
+    bajasPendientes: () => this.get<Venta[]>('/api/ventas/bajas-pendientes'),
     listar: () => this.get<Venta[]>('/api/ventas'),
     /* Con el detalle (líneas y cuotas) */
     obtener: (id: number) => this.get<Venta>(`/api/ventas/${id}`),
-    registrar: (datos: VentaRequest) => this.post<Venta>('/api/ventas', datos),
+    /* La Idempotency-Key evita duplicar la venta si el navegador reintenta tras un timeout */
+    registrar: (datos: VentaRequest, claveIdempotencia?: string) =>
+      this.http.post<Venta>(this.url('/api/ventas'), datos,
+        claveIdempotencia ? { headers: { 'Idempotency-Key': claveIdempotencia } } : undefined),
     anular: (id: number) => this.http.patch<Venta>(this.url(`/api/ventas/${id}/anular`), null),
+    reintentarBaja: (id: number) => this.post<Venta>(`/api/ventas/${id}/reintentar-baja`, null),
     consultarSunat: (id: number) => this.get<Venta>(`/api/ventas/${id}/sunat`),
     reenviarSunat: (id: number) => this.post<Venta>(`/api/ventas/${id}/sunat/reenviar`, null),
     siguienteNumero: (tipo: TipoComprobante) => this.get<{ numero: string }>('/api/ventas/siguiente-numero', { tipo })
@@ -137,16 +154,21 @@ export class ApiService {
 
   readonly compras = {
     listar: () => this.get<Compra[]>('/api/compras'),
-    registrar: (datos: CompraRequest) => this.post<Compra>('/api/compras', datos),
+    registrar: (datos: CompraRequest, clave?: string) => this.http.post<Compra>(this.url('/api/compras'), datos, clave ? { headers: { 'Idempotency-Key': clave } } : undefined),
     actualizar: (id: number, datos: CompraRequest) => this.put<Compra>(`/api/compras/${id}`, datos),
-    eliminar: (id: number) => this.delete(`/api/compras/${id}`)
+    anular: (id: number, motivo: string) => this.http.patch<Compra>(this.url(`/api/compras/${id}/anular`), { motivo })
   };
 
   readonly pagos = {
     listar: () => this.get<Pago[]>('/api/pagos'),
     porTrabajador: (id: number) => this.get<Pago[]>(`/api/pagos/trabajador/${id}`),
-    registrar: (datos: PagoRequest) => this.post<Pago>('/api/pagos', datos),
-    pagar: (id: number) => this.put<Pago>(`/api/pagos/${id}/pagar`, null)
+    registrar: (datos: PagoRequest, clave?: string) => this.http.post<Pago>(this.url('/api/pagos'), datos, clave ? { headers: { 'Idempotency-Key': clave } } : undefined),
+    aprobar: (id: number) => this.put<Pago>(`/api/pagos/${id}/aprobar`, null),
+    pagar: (id: number) => this.put<Pago>(`/api/pagos/${id}/pagar`, null),
+    lotes: () => this.get<LotePago[]>('/api/pagos/lotes'),
+    generarLote: (datos: { canal: CanalLotePago; bancoOrigen: string; cuentaCargo: string; fechaProceso: string; pagoIds: number[] }) =>
+      this.post<LotePago>('/api/pagos/lotes', datos),
+    obtenerLote: (id: number) => this.get<LotePago>(`/api/pagos/lotes/${id}`)
   };
 
   readonly portal = {
@@ -157,6 +179,8 @@ export class ApiService {
     miFoto: (marcacionId: number) => this.imagen(`/api/mi/asistencia/${marcacionId}/foto`),
     misMarcaciones: () => this.get<Marcacion[]>('/api/mi/asistencia'),
     misBoletas: () => this.get<MiBoleta[]>('/api/mi/boletas'),
+    confirmarRecepcionBoleta: (anio: number, mes: number) =>
+      this.http.patch<MiBoleta>(this.url(`/api/mi/boletas/${anio}/${mes}/recibida`), null),
     miResumen: (anio: number, mes: number) => this.get<FilaResumenAsistencia>('/api/mi/asistencia/resumen', { anio, mes }),
     misTareas: () => this.get<Tarea[]>('/api/mi/tareas'),
     avanzarTarea: (id: number, estado: EstadoTarea, comentario: string | null) =>
@@ -218,6 +242,14 @@ export class ApiService {
   readonly bitacora = {
     buscar: (desde: string, hasta: string, usuario: string, limite = 500) =>
       this.get<RegistroBitacora[]>('/api/bitacora', usuario ? { desde, hasta, usuario, limite } : { desde, hasta, limite })
+  };
+
+  readonly privacidad = {
+    solicitarArco: (datos: CrearSolicitudArco) => this.post<SeguimientoArco>('/api/privacidad/arco', datos),
+    seguimientoArco: (codigo: string) => this.get<SeguimientoArco>(`/api/privacidad/arco/seguimiento/${encodeURIComponent(codigo)}`),
+    solicitudesArco: () => this.get<SolicitudArco[]>('/api/privacidad/arco'),
+    tramitarArco: (id: number, estado: 'EN_EVALUACION' | 'ATENDIDA' | 'DENEGADA', respuesta: string) =>
+      this.http.patch<SolicitudArco>(this.url(`/api/privacidad/arco/${id}`), { estado, respuesta })
   };
 
   readonly reportesVentas = {
@@ -303,7 +335,29 @@ export class ApiService {
   readonly sunat = {
     pleVentas: (anio: number, mes: number) => this.archivo('/api/tributario/ple/ventas', { anio, mes }),
     pleCompras: (anio: number, mes: number) => this.archivo('/api/tributario/ple/compras', { anio, mes }),
+    pleKardex: (anio: number, mes: number) => this.archivo('/api/tributario/ple/kardex', { anio, mes }),
     plame: (planillaId: number) => this.archivo(`/api/planillas/${planillaId}/plame`)
+  };
+
+  readonly sire = {
+    validar: (anio: number, mes: number) => this.get<ValidacionPeriodo>('/api/tributario/sire/validar', { anio, mes }),
+    periodos: () => this.get<PeriodoTributario[]>('/api/tributario/sire/periodos'),
+    periodo: (anio: number, mes: number) => this.get<PeriodoTributario>(`/api/tributario/sire/periodos/${anio}/${mes}`),
+    cerrarPeriodo: (anio: number, mes: number, observacion?: string | null) =>
+      this.post<PeriodoTributario>(`/api/tributario/sire/periodos/${anio}/${mes}/cerrar`, observacion ? { observacion } : {}),
+    reabrirPeriodo: (anio: number, mes: number) =>
+      this.post<PeriodoTributario>(`/api/tributario/sire/periodos/${anio}/${mes}/reabrir`, null),
+    propuestas: (anio?: number, mes?: number) =>
+      this.get<SirePropuesta[]>('/api/tributario/sire/propuestas', anio && mes ? { anio, mes } : undefined),
+    propuesta: (id: number) => this.get<SirePropuesta>(`/api/tributario/sire/propuestas/${id}`),
+    generar: (anio: number, mes: number, registro: TipoRegistroSire) =>
+      this.post<SirePropuesta>('/api/tributario/sire/propuestas/generar', { anio, mes, registro }),
+    importar: (anio: number, mes: number, registro: TipoRegistroSire, contenido: string) =>
+      this.post<SirePropuesta>('/api/tributario/sire/propuestas/importar', { anio, mes, registro, contenido }),
+    conciliar: (id: number, aceptarDiferencias = false, observacion: string | null = null) =>
+      this.post<SirePropuesta>(`/api/tributario/sire/propuestas/${id}/conciliar`, { aceptarDiferencias, observacion }),
+    reemplazoZip: (anio: number, mes: number, registro: TipoRegistroSire) =>
+      this.archivo('/api/tributario/sire/reemplazo', { anio, mes, registro })
   };
 
   /* Gestión laboral: todo se refleja en la planilla del mes */
@@ -341,7 +395,10 @@ export class ApiService {
       this.get<Simulacion>('/api/tributario/calcular', { monto, incluyeIgv }),
     configuracion: () => this.get<ConfiguracionTributaria[]>('/api/tributario/configuracion'),
     actualizarTasa: (codigo: string, tasa: number) =>
-      this.put<ConfiguracionTributaria>(`/api/tributario/configuracion/${codigo}`, { tasa })
+      this.put<ConfiguracionTributaria>(`/api/tributario/configuracion/${codigo}`, { tasa }),
+    parametros: () => this.get<ParametroNormativo[]>('/api/tributario/parametros'),
+    crearParametro: (datos: Omit<ParametroNormativo, 'id' | 'activo' | 'actualizadoPor' | 'actualizadoEn'>) =>
+      this.post<ParametroNormativo>('/api/tributario/parametros', datos),
   };
 
   readonly usuarios = {

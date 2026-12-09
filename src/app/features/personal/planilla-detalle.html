@@ -97,6 +97,7 @@
                 </td>
                 <td class="right num">
                   {{ soles(d.remuneracionBruta) }}
+                  @if (d.asignacionFamiliar > 0) { <small class="muted" style="display: block">incluye asignación familiar {{ soles(d.asignacionFamiliar) }}</small> }
                   @if (d.faltas || d.diasSinGoce) {
                     <small class="nowrap" style="display: block; color: var(--danger)">−{{ soles(d.descuentoInasistencias) }} · {{ d.faltas }} faltas{{ d.diasSinGoce ? ' + ' + d.diasSinGoce + ' s/goce' : '' }}</small>
                   }

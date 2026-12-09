@@ -5,7 +5,7 @@ import { catchError, forkJoin, of } from 'rxjs';
 import { ApiService } from '../../core/api/api.service';
 import { mensajeDeError } from '../../core/api/errores';
 import { AuthService } from '../../core/auth/auth.service';
-import { Documento, Marcacion, Pago, Trabajador } from '../../core/models';
+import { Derechohabiente, Documento, Marcacion, Pago, ParentescoDerechohabiente, Trabajador } from '../../core/models';
 import { ConfirmService } from '../../core/ui/confirm.service';
 import { ToastService } from '../../core/ui/toast.service';
 import { Paginador, Vacio } from '../../shared/bloques';
@@ -15,7 +15,7 @@ import { TablaEstado } from '../../shared/tabla';
 import { CeseTrabajador } from './cese-trabajador';
 import { FormTrabajador } from './form-trabajador';
 
-type Pestana = 'ficha' | 'asistencia' | 'documentos' | 'pagos';
+type Pestana = 'ficha' | 'asistencia' | 'documentos' | 'pagos' | 'derechohabientes';
 
 @Component({
   selector: 'app-trabajador-detalle',
@@ -47,6 +47,7 @@ export class TrabajadorDetalle {
   protected readonly marcaciones = signal<Marcacion[]>([]);
   protected readonly documentos = signal<Documento[]>([]);
   protected readonly pagos = signal<Pago[]>([]);
+  protected readonly derechohabientes = signal<Derechohabiente[]>([]);
   protected readonly pestana = signal<Pestana>('ficha');
 
   protected readonly formAbierto = signal(false);
@@ -105,6 +106,7 @@ export class TrabajadorDetalle {
     if (this.puedeVerPagos) {
       lista.push({ id: 'pagos', titulo: 'Pagos', cantidad: this.pagos().length });
     }
+    if (this.puedeEditar) lista.push({ id: 'derechohabientes', titulo: 'Derechohabientes', cantidad: this.derechohabientes().filter((d) => d.vigente).length });
     return lista;
   });
 
@@ -119,13 +121,15 @@ export class TrabajadorDetalle {
       trabajador: this.api.personal.obtener(id),
       marcaciones: this.api.asistencia.porTrabajador(id).pipe(catchError(() => of([] as Marcacion[]))),
       documentos: this.api.documentos.porTrabajador(id).pipe(catchError(() => of([] as Documento[]))),
-      pagos: this.puedeVerPagos ? this.api.pagos.porTrabajador(id).pipe(catchError(() => of([] as Pago[]))) : of([] as Pago[])
+      pagos: this.puedeVerPagos ? this.api.pagos.porTrabajador(id).pipe(catchError(() => of([] as Pago[]))) : of([] as Pago[]),
+      derechohabientes: this.puedeEditar ? this.api.personal.derechohabientes(id).pipe(catchError(() => of([] as Derechohabiente[]))) : of([] as Derechohabiente[])
     }).subscribe({
       next: (datos) => {
         this.trabajador.set(datos.trabajador);
         this.marcaciones.set(datos.marcaciones);
         this.documentos.set(datos.documentos);
         this.pagos.set(datos.pagos);
+        this.derechohabientes.set(datos.derechohabientes);
         this.cargando.set(false);
       },
       error: () => {
@@ -139,6 +143,34 @@ export class TrabajadorDetalle {
     this.trabajador.set(t);
     this.formAbierto.set(false);
     this.ceseAbierto.set(false);
+  }
+
+  protected registrarDerechohabiente(trabajadorId: number, nombres: string, tipoDocumento: string, documento: string,
+                                      parentesco: string, fechaNacimiento: string, estudiante: boolean,
+                                      generaAsignacion: boolean): void {
+    const doc = documento.trim();
+    if (!nombres.trim() || !/^(\d{8}|[A-Za-z0-9]{9,12})$/.test(doc)) {
+      this.toast.info('Ingresa el nombre y un DNI de 8 dígitos o documento extranjero de 9 a 12 caracteres.');
+      return;
+    }
+    this.api.personal.agregarDerechohabiente(trabajadorId, {
+      nombres: nombres.trim(), tipoDocumento: tipoDocumento as 'DNI' | 'CE' | 'PASAPORTE', documento: doc,
+      parentesco: parentesco as ParentescoDerechohabiente, fechaNacimiento: fechaNacimiento || null,
+      estudiante, generaAsignacion
+    }).subscribe({
+      next: (d) => { this.derechohabientes.update((items) => [...items, d]); this.toast.exito('Derechohabiente registrado.'); },
+      error: (e) => this.toast.error(mensajeDeError(e))
+    });
+  }
+
+  protected desactivarDerechohabiente(trabajadorId: number, d: Derechohabiente): void {
+    this.api.personal.desactivarDerechohabiente(trabajadorId, d.id).subscribe({
+      next: (actualizado) => {
+        this.derechohabientes.update((items) => items.map((x) => x.id === actualizado.id ? actualizado : x));
+        this.toast.exito('Derechohabiente desactivado; se conserva el historial.');
+      },
+      error: (e) => this.toast.error(mensajeDeError(e))
+    });
   }
 
   protected async reactivar(): Promise<void> {

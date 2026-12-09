@@ -27,17 +27,27 @@ import { nombrePeriodo } from '../personal/planillas';
       } @else if (boletas().length) {
         <div class="grilla escalonado">
           @for (b of boletas(); track b.detalle.id; let i = $index) {
-            <button type="button" class="card card-hover boleta-card" [style.--i]="i" (click)="abierta.set(b)">
-              <span class="periodo">{{ nombrePeriodo(b) }}</span>
-              <strong class="num">{{ soles(b.detalle.neto) }}</strong>
-              <span class="muted">Neto a pagar · {{ b.detalle.diasLaborados }} días</span>
-              <span class="pie">
-                <span class="badge punto" [class.badge-exito]="b.detalle.estadoPago === 'PAGADO'" [class.badge-alerta]="b.detalle.estadoPago !== 'PAGADO'">
-                  {{ b.detalle.estadoPago === 'PAGADO' ? 'Pagado' : 'Pago programado' + (b.fechaPago ? ' · ' + (b.fechaPago | date: 'd MMM') : '') }}
+            <article class="card card-hover boleta-card" [style.--i]="i">
+              <button type="button" class="boleta-cuerpo" (click)="abierta.set(b)">
+                <span class="periodo">{{ nombrePeriodo(b) }}</span>
+                <strong class="num">{{ soles(b.detalle.neto) }}</strong>
+                <span class="muted">Neto a pagar · {{ b.detalle.diasLaborados }} días</span>
+                <span class="pie">
+                  <span class="badge punto" [class.badge-exito]="b.detalle.estadoPago === 'PAGADO'" [class.badge-alerta]="b.detalle.estadoPago !== 'PAGADO'">
+                    {{ b.detalle.estadoPago === 'PAGADO' ? 'Pagado' : 'Pago programado' + (b.fechaPago ? ' · ' + (b.fechaPago | date: 'd MMM') : '') }}
+                  </span>
+                  <span class="ver">Ver boleta <app-icon name="flecha" [size]="15" /></span>
                 </span>
-                <span class="ver">Ver boleta <app-icon name="flecha" [size]="15" /></span>
-              </span>
-            </button>
+              </button>
+              @if (b.recibidaEn) {
+                <span class="acuse badge badge-exito">Recepción confirmada · {{ b.recibidaEn | date: 'd MMM y, HH:mm' }}</span>
+              } @else {
+                <button type="button" class="btn btn-sm btn-secundario" [disabled]="confirmandoId() === b.detalle.id"
+                  (click)="confirmarRecepcion(b)">
+                  {{ confirmandoId() === b.detalle.id ? 'Guardando…' : 'Confirmar recepción de boleta' }}
+                </button>
+              }
+            </article>
           }
         </div>
       } @else {
@@ -66,8 +76,10 @@ import { nombrePeriodo } from '../personal/planillas';
     .grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
     .boleta-card {
       display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 18px 20px;
-      text-align: left; cursor: pointer; font: inherit; color: inherit;
+      text-align: left; font: inherit; color: inherit;
     }
+    .boleta-cuerpo { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+    .acuse { margin-top: 8px; }
     .periodo { font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--brand); }
     .boleta-card strong { font-size: 26px; font-weight: 600; letter-spacing: -.03em; }
     .pie { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: 12px; gap: 8px; }
@@ -95,6 +107,7 @@ export class MisBoletas {
   protected readonly cargando = signal(true);
   protected readonly boletas = signal<MiBoleta[]>([]);
   protected readonly abierta = signal<MiBoleta | null>(null);
+  protected readonly confirmandoId = signal<number | null>(null);
 
   constructor() {
     this.api.portal.misBoletas().subscribe({
@@ -114,5 +127,22 @@ export class MisBoletas {
     raiz.classList.add('imprimiendo-boleta');
     window.addEventListener('afterprint', () => raiz.classList.remove('imprimiendo-boleta'), { once: true });
     window.print();
+  }
+
+  protected confirmarRecepcion(boleta: MiBoleta): void {
+    this.confirmandoId.set(boleta.detalle.id);
+    this.api.portal.confirmarRecepcionBoleta(boleta.anio, boleta.mes).subscribe({
+      next: (actualizada) => {
+        this.boletas.update((lista) => lista.map((b) =>
+          b.anio === actualizada.anio && b.mes === actualizada.mes ? actualizada : b));
+        this.abierta.update((abierta) => abierta?.anio === actualizada.anio && abierta.mes === actualizada.mes ? actualizada : abierta);
+        this.toast.exito('Recepción de la boleta registrada.');
+        this.confirmandoId.set(null);
+      },
+      error: (e) => {
+        this.toast.error(mensajeDeError(e));
+        this.confirmandoId.set(null);
+      }
+    });
   }
 }

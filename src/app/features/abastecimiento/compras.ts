@@ -26,6 +26,8 @@ import { TablaEstado } from '../../shared/tabla';
   templateUrl: './compras.html'
 })
 export class Compras {
+  private clavePostPendiente: { cuerpo: string; clave: string } | null = null;
+  private clavePara(datos: unknown): string { const cuerpo = JSON.stringify(datos); if (!this.clavePostPendiente || this.clavePostPendiente.cuerpo !== cuerpo) this.clavePostPendiente = { cuerpo, clave: crypto.randomUUID() }; return this.clavePostPendiente.clave; }
   private readonly api = inject(ApiService);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
@@ -58,8 +60,8 @@ export class Compras {
     })
   );
 
-  protected readonly total = computed(() => this.tabla.filtradas().reduce((s, c) => s + c.montoTotal, 0));
-  protected readonly creditoFiscal = computed(() => this.tabla.filtradas().reduce((s, c) => s + c.igv, 0));
+  protected readonly total = computed(() => this.tabla.filtradas().filter((c) => !c.anulada).reduce((s, c) => s + c.montoTotal, 0));
+  protected readonly creditoFiscal = computed(() => this.tabla.filtradas().filter((c) => !c.anulada).reduce((s, c) => s + c.igv, 0));
   protected readonly proveedoresActivos = computed(() => new Set(this.tabla.filtradas().map((c) => c.proveedorId)).size);
   protected readonly hayFiltros = computed(() => !!(this.filtroProveedor() || this.desde() || this.hasta()));
 
@@ -129,10 +131,10 @@ export class Compras {
     this.guardando.set(true);
     const actual = this.editando();
     const valores = this.form.getRawValue();
-    const datos = { ...valores, montoSinIgv: Number(valores.montoSinIgv) };
-    const peticion = actual ? this.api.compras.actualizar(actual.id, datos) : this.api.compras.registrar(datos);
+    const datos = { ...valores, montoSinIgv: Number(valores.montoSinIgv), version: actual?.version };
+    const peticion = actual ? this.api.compras.actualizar(actual.id, datos) : this.api.compras.registrar(datos, this.clavePara(datos));
     peticion.subscribe({
-      next: (c) => {
+      next: (c) => { if (!actual) this.clavePostPendiente = null;
         this.compras.update((lista) => (actual ? lista.map((x) => (x.id === c.id ? c : x)) : [c, ...lista]));
         this.toast.exito(actual ? `Compra ${c.numeroComprobante} actualizada.` : `Compra ${c.numeroComprobante} registrada por ${soles(c.montoTotal)}.`);
         this.panelAbierto.set(false);
@@ -145,20 +147,22 @@ export class Compras {
     });
   }
 
-  protected async eliminar(c: Compra): Promise<void> {
+  protected async anular(c: Compra): Promise<void> {
+    if (c.anulada) return;
+    const motivo = window.prompt(`Motivo para anular ${c.numeroComprobante}:`, '');
+    if (motivo === null) return;
+    if (!motivo.trim()) { this.toast.error('Indica el motivo de anulación.'); return; }
     const ok = await this.confirm.preguntar({
-      titulo: `Eliminar ${c.numeroComprobante}`,
-      mensaje: `La compra a ${c.razonSocialProveedor} por ${soles(c.montoTotal)} dejará de sumar al crédito fiscal.`,
-      accion: 'Eliminar',
+      titulo: `Anular ${c.numeroComprobante}`,
+      mensaje: `Se revertirá el crédito fiscal y el pago pendiente de ${soles(c.montoTotal)}. Motivo: ${motivo.trim()}`,
+      accion: 'Anular compra',
       peligro: true
     });
-    if (!ok) {
-      return;
-    }
-    this.api.compras.eliminar(c.id).subscribe({
-      next: () => {
-        this.compras.update((lista) => lista.filter((x) => x.id !== c.id));
-        this.toast.exito('Compra eliminada.');
+    if (!ok) return;
+    this.api.compras.anular(c.id, motivo.trim()).subscribe({
+      next: (anulada) => {
+        this.compras.update((lista) => lista.map((x) => x.id === anulada.id ? anulada : x));
+        this.toast.exito(`Compra ${c.numeroComprobante} anulada con reverso registrado.`);
       },
       error: (e) => this.toast.error(mensajeDeError(e))
     });

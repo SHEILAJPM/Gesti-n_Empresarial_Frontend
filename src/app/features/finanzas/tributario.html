@@ -6,8 +6,10 @@
       <span class="mes"><app-icon name="calendario" [size]="16" /> {{ periodo() | date: 'MMMM y' | titlecase }}</span>
       <button type="button" class="btn btn-icono" (click)="moverMes(1)" [disabled]="esMesActual()" aria-label="Mes siguiente"><app-icon name="derecha" [size]="17" /></button>
     </div>
-    <button type="button" class="btn" (click)="descargarPle('ventas')" title="Registro de Ventas e Ingresos (PLE 14.1)"><app-icon name="bajada" [size]="16" /> PLE ventas</button>
-    <button type="button" class="btn" (click)="descargarPle('compras')" title="Registro de Compras (PLE 8.1)"><app-icon name="bajada" [size]="16" /> PLE compras</button>
+    <a routerLink="/sire" class="btn btn-primario" title="Gestión SIRE (RVIE y RCE), validaciones y periodos"><app-icon name="documento" [size]="16" /> SIRE (RVIE/RCE)</a>
+    <button type="button" class="btn" (click)="descargarPle('kardex')" title="Registro de Inventario Permanente en Unidades Físicas (PLE 12.1)"><app-icon name="bajada" [size]="16" /> PLE Kárdex</button>
+    <button type="button" class="btn" (click)="descargarPle('ventas')" title="Registro de Ventas e Ingresos (PLE 14.1 · pre-SIRE)"><app-icon name="bajada" [size]="16" /> PLE ventas</button>
+    <button type="button" class="btn" (click)="descargarPle('compras')" title="Registro de Compras (PLE 8.1 · pre-SIRE)"><app-icon name="bajada" [size]="16" /> PLE compras</button>
   </app-page-header>
 
   <div class="distribucion escalonado">
@@ -120,4 +122,19 @@
       </div>
     </article>
   </div>
+
+  @if (puedeConfigurar) {
+    <article class="panel">
+      <div class="panel-cabecera"><div><h3>Parámetros normativos con vigencia</h3><p class="muted">Valores laborales, tributarios y SIRE. Cada cambio registra fecha de inicio.</p></div></div>
+      <div class="tabla-contenedor"><table><thead><tr><th>Código</th><th>Valor</th><th>Vigente desde</th><th>Fuente</th><th></th></tr></thead><tbody>
+        @for (p of parametrosNormativos(); track p.id) {
+          <tr><td><strong>{{ p.codigo }}</strong><small class="muted" style="display:block">{{ p.categoria }} · {{ p.descripcion }}</small></td>
+            <td><input #valor class="control" [value]="p.valor" [attr.aria-label]="'Valor ' + p.codigo" /></td>
+            <td><input #vigencia type="date" class="control" [value]="p.vigenteDesde" [attr.aria-label]="'Vigente desde ' + p.codigo" /></td>
+            <td>{{ p.fuenteNormativa ?? '—' }}</td><td><button type="button" class="btn btn-sm btn-primario" (click)="crearVersionParametro(p, valor.value, vigencia.value)">Registrar versión</button></td>
+          </tr>
+        }
+      </tbody></table></div>
+    </article>
+  }
 </div>

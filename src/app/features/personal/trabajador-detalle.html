@@ -109,6 +109,33 @@
           </div>
         }
 
+        @case ('derechohabientes') {
+          <section class="bloque">
+            <h3>Derechohabientes y asignación familiar</h3>
+            <p class="muted">Marca “genera asignación” solo después de revisar el sustento. La asignación se incorpora a la remuneración computable de la planilla y beneficios.</p>
+            @if (derechohabientes().length) {
+              <div class="tabla-contenedor"><table class="tabla"><thead><tr><th>Nombre</th><th>Documento</th><th>Parentesco</th><th>Condición</th><th>Estado</th><th></th></tr></thead><tbody>
+                @for (d of derechohabientes(); track d.id) {
+                  <tr><td>{{ d.nombres }}</td><td>{{ d.tipoDocumento }} · {{ d.documento }}</td><td>{{ d.parentesco }}</td>
+                    <td>{{ d.generaAsignacion ? 'Genera asignación' : 'Sin asignación' }}{{ d.estudiante ? ' · estudiante' : '' }}</td>
+                    <td>{{ d.vigente ? 'Vigente' : 'Inactivo' }}</td>
+                    <td>@if (d.vigente) { <button class="btn btn-sm btn-fantasma" type="button" (click)="desactivarDerechohabiente(t.id, d)">Desactivar</button> }</td></tr>
+                }
+              </tbody></table></div>
+            } @else { <app-vacio icono="usuario" titulo="Sin derechohabientes" texto="Registra a las personas que sustentan la asignación familiar." /> }
+            <form class="form-grid" (submit)="$event.preventDefault(); registrarDerechohabiente(t.id, nom.value, tipo.value, doc.value, par.value, nac.value, estudiante.checked, asignacion.checked)">
+              <div class="campo"><label>Nombre completo</label><input #nom class="control" required maxlength="150" /></div>
+              <div class="campo"><label>Tipo de documento</label><select #tipo class="control"><option>DNI</option><option>CE</option><option>PASAPORTE</option></select></div>
+              <div class="campo"><label>Documento</label><input #doc class="control mono" required maxlength="12" /></div>
+              <div class="campo"><label>Parentesco</label><select #par class="control"><option>HIJO</option><option>CONYUGE</option><option>CONVIVIENTE</option><option>OTRO</option></select></div>
+              <div class="campo"><label>Fecha de nacimiento</label><input #nac type="date" class="control" /></div>
+              <label class="campo"><input #estudiante type="checkbox" /> Estudiante</label>
+              <label class="campo"><input #asignacion type="checkbox" /> Sustento verificado para asignación familiar</label>
+              <div class="campo"><button class="btn btn-primario" type="submit">Agregar derechohabiente</button></div>
+            </form>
+          </section>
+        }
+
         @case ('asistencia') {
           <div class="mini-kpis">
             <div><span>Días asistidos este mes</span><strong class="num">{{ resumenMes().dias }}</strong></div>
