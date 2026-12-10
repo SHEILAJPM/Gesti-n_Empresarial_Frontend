@@ -1,5 +1,5 @@
 /* Backend publicado (Render). Si el servicio tiene otro nombre, cambiar esta URL */
-export const API_PRODUCCION = 'https://gestion-empresarial-backend.onrender.com';
+export const API_PRODUCCION = 'https://gesti-n-empresarial-backend.onrender.com';
 
 /* En la computadora (localhost) usa el backend local; publicado, el de la nube */
 export const API_URL = ['localhost', '127.0.0.1'].includes(globalThis.location?.hostname ?? '')
