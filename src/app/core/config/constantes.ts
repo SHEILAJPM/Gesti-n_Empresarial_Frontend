@@ -3,7 +3,7 @@ export const API_PRODUCCION = 'https://gesti-n-empresarial-backend.onrender.com'
 
 /* En la computadora (localhost) usa el backend local; publicado, el de la nube */
 export const API_URL = ['localhost', '127.0.0.1'].includes(globalThis.location?.hostname ?? '')
-  ? 'http://localhost:8080'
+ ? 'http://localhost:8081'
   : API_PRODUCCION;
 
 /* Nombre comercial del sistema: cambiar aquí y se actualiza en todas las pantallas */
