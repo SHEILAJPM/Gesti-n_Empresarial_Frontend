@@ -215,6 +215,9 @@ export interface Documento {
   trabajadorId: number;
   tipo: string;
   fechaVencimiento: string;
+  nombreArchivo: string | null;
+  rutaArchivo: string | null;
+  tipoArchivo: string | null;
 }
 
 export interface DocumentoRequest {

@@ -64,13 +64,34 @@ export class ApiService {
     confirmarMfa: (codigo: string) => this.post<{ mensaje: string }>('/api/auth/mfa/confirmar', { codigo })
   };
 
-  readonly documentos = {
-    listar: () => this.get<Documento[]>('/api/documentos'),
-    porTrabajador: (id: number) => this.get<Documento[]>(`/api/documentos/trabajador/${id}`),
-    proximosAVencer: (dias = 30) => this.get<Documento[]>('/api/documentos/proximos-a-vencer', { dias }),
-    vencidos: () => this.get<Documento[]>('/api/documentos/vencidos'),
-    registrar: (datos: DocumentoRequest) => this.post<Documento>('/api/documentos', datos)
-  };
+ 
+readonly documentos = {
+  listar: () => this.get<Documento[]>('/api/documentos'),
+
+  porTrabajador: (id: number) =>
+    this.get<Documento[]>(`/api/documentos/trabajador/${id}`),
+
+  proximosAVencer: (dias = 30) =>
+    this.get<Documento[]>('/api/documentos/proximos-a-vencer', { dias }),
+
+  vencidos: () =>
+    this.get<Documento[]>('/api/documentos/vencidos'),
+
+  registrar: (datos: FormData) =>
+    this.http.post<Documento>(
+      this.url('/api/documentos'),
+      datos
+    ),
+
+  // Obtener archivo para previsualizar
+  previsualizar: (id: number) =>
+    this.imagen(`/api/documentos/${id}/archivo`),
+
+  // Obtener archivo para descargar
+  descargar: (id: number) =>
+    this.imagen(`/api/documentos/${id}/descargar`)
+};
+
 
   readonly clientes = {
     listar: () => this.get<Cliente[]>('/api/clientes'),
