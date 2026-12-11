@@ -356,9 +356,9 @@ export type ProductoRequest = Omit<Producto, 'id' | 'version' | 'activo' | 'mane
 
 export type EstadoStock = 'SIN_STOCK' | 'BAJO' | 'NORMAL';
 export type TipoMovimiento = 'ENTRADA' | 'SALIDA';
-export type OperacionInventario = 'ENTRADA' | 'SALIDA' | 'AJUSTE';
+export type OperacionInventario = 'ENTRADA' | 'SALIDA' | 'AJUSTE' | 'TRASLADO';
 export type MotivoMovimiento = 'SALDO_INICIAL' | 'COMPRA' | 'DEVOLUCION_CLIENTE' | 'ANULACION_VENTA' | 'VENTA'
-  | 'DEVOLUCION_PROVEEDOR' | 'MERMA' | 'CONSUMO_INTERNO' | 'AJUSTE' | 'OTRO';
+  | 'DEVOLUCION_PROVEEDOR' | 'MERMA' | 'CONSUMO_INTERNO' | 'AJUSTE' | 'OTRO' | 'TRASLADO_SALIDA' | 'TRASLADO_ENTRADA';
 
 export interface ProductoStock {
   id: number;
@@ -371,6 +371,7 @@ export interface ProductoStock {
   estado: EstadoStock;
   ultimoMovimiento: string | null;
   codigoBarras: string | null;
+  porAlmacen?: { almacenId: number; almacen: string; stock: number }[];
 }
 
 export interface MovimientoStock {
@@ -388,6 +389,9 @@ export interface MovimientoStock {
   compraId: number | null;
   productoId: number;
   producto: string;
+  almacenId?: number | null;
+  almacen?: string | null;
+  saldoAlmacen?: number | null;
   costoUnitario: number;
   costoTotal: number;
 }
@@ -407,6 +411,9 @@ export interface MovimientoRequest {
   referencia?: string | null;
   observacion?: string | null;
   lineas: { productoId: number; cantidad: number; costoUnitario?: number | null }[];
+  /* Almacén donde se registra (null = principal); en TRASLADO es el de origen */
+  almacenId?: number | null;
+  almacenDestinoId?: number | null;
 }
 
 export interface CompraParaIngreso {

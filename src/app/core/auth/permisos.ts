@@ -65,7 +65,7 @@ export const PERMISOS = {
   'sedes.ver': ['ADMIN', 'RRHH'],
   'sedes.editar': ['ADMIN'],
   'almacenes.ver': ['ADMIN', 'ADMINISTRACION', 'CONTABILIDAD', 'ALMACEN', 'VENDEDOR'],
-  'almacenes.editar': ['ADMIN', 'ADMINISTRACION'],
+  'almacenes.editar': ['ADMIN', 'ADMINISTRACION', 'ALMACEN'],
   // Cotizaciones: las hacen quienes venden; Contabilidad las consulta
   'cotizaciones.ver': ['ADMIN', 'CONTABILIDAD', 'ADMINISTRACION', 'VENDEDOR'],
   'cotizaciones.editar': ['ADMIN', 'ADMINISTRACION', 'VENDEDOR'],

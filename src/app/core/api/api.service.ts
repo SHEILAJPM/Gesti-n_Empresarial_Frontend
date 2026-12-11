@@ -99,6 +99,8 @@ export class ApiService {
   readonly inventario = {
     listar: () => this.get<ProductoStock[]>('/api/inventario'),
     kardex: (productoId: number) => this.get<Kardex>(`/api/inventario/${productoId}/kardex`),
+    movimientosAlmacen: (almacenId: number, limite = 50) =>
+      this.get<MovimientoStock[]>(`/api/inventario/almacenes/${almacenId}/movimientos?limite=${limite}`),
     motivos: () => this.get<MotivosInventario>('/api/inventario/motivos'),
     compras: () => this.get<CompraParaIngreso[]>('/api/inventario/compras'),
     registrar: (datos: MovimientoRequest) => this.post<MovimientoStock[]>('/api/inventario/movimientos', datos)

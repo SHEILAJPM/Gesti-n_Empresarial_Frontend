@@ -63,6 +63,7 @@ export const MENU: GrupoMenu[] = [
     items: [
       { ruta: '/despachos', titulo: 'Alistar pedidos', icono: 'carrito', permiso: 'despachos.alistar' },
       { ruta: '/inventario', titulo: 'Inventario', icono: 'edificio', permiso: 'inventario.ver' },
+      { ruta: '/etiquetas', titulo: 'Etiquetas QR', icono: 'documento', permiso: 'inventario.ver' },
       { ruta: '/ordenes-compra', titulo: 'Órdenes de compra', icono: 'documento', permiso: 'ordenes.ver' },
       { ruta: '/compras', titulo: 'Compras', icono: 'carrito', permiso: 'compras.ver' },
       { ruta: '/almacenes', titulo: 'Almacenes', icono: 'edificio', permiso: 'almacenes.ver' },
